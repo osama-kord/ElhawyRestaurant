@@ -1,0 +1,4 @@
+.notice { display: flex; align-items: start; gap: .7rem; margin-bottom: 1.5rem; padding: .9rem 1rem; border: 1px solid rgba(246, 165, 28, .25); border-radius: .9rem; color: #74501a; background: #fff1d8; font-size: .76rem; line-height: 1.65; }
+.notice svg { margin-top: .15rem; color: #9b6b1c; }
+.notice div { display: grid; gap: .15rem; }
+.notice strong { font-size: .8rem; }

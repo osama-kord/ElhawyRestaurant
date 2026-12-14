@@ -1,0 +1,510 @@
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.core.validators import (
+    FileExtensionValidator,
+    MaxValueValidator,
+    MinValueValidator,
+)
+from django.db import models
+from django.db.models import ProtectedError
+from django.utils import timezone
+
+from .validators import (
+    ARABIC_NAME,
+    SafeURLValidator,
+    normalize_phone,
+    quantize_money,
+    validate_coordinate,
+    validate_non_blank,
+    validate_opening_hours,
+    validate_phone,
+    validate_tags,
+)
+
+
+class OrderedModel(models.Model):
+    name = models.CharField(max_length=120, validators=[ARABIC_NAME, validate_non_blank])
+    slug = models.SlugField(max_length=140, unique=True)
+    order = models.PositiveIntegerField(default=0, db_index=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["order", "name"]
+
+
+class RestaurantSettings(models.Model):
+    """A single editable settings row, always identified by primary key 1."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    name = models.CharField(
+        max_length=120, default="مطعم الحاوي", validators=[ARABIC_NAME]
+    )
+    tagline = models.CharField(max_length=200, blank=True)
+    phone = models.CharField(max_length=20, default="01000000000", validators=[validate_phone])
+    whatsapp = models.CharField(max_length=20, default="01000000000", validators=[validate_phone])
+    address = models.CharField(max_length=250, blank=True)
+    opening_hours = models.JSONField(
+        default=dict, blank=True, validators=[validate_opening_hours]
+    )
+    delivery_fee = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("35.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    minimum_order = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("150.00"),
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    currency = models.CharField(max_length=3, default="EGP")
+
+    class Meta:
+        verbose_name = "إعدادات المطعم"
+        verbose_name_plural = "إعدادات المطعم"
+
+    def __str__(self) -> str:
+        return self.name
+
+    @classmethod
+    def get_solo(cls) -> "RestaurantSettings":
+        settings, _ = cls.objects.get_or_create(pk=1)
+        return settings
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        if self._state.adding and RestaurantSettings.objects.filter(pk=1).exists():
+            kwargs["force_update"] = True
+        self.phone = normalize_phone(self.phone)
+        self.whatsapp = normalize_phone(self.whatsapp)
+        self.delivery_fee = quantize_money(self.delivery_fee)
+        self.minimum_order = quantize_money(self.minimum_order)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ProtectedError(
+            "لا يمكن حذف إعدادات المطعم؛ يمكن تعديلها فقط.", [self]
+        )
+
+
+class Category(OrderedModel):
+    description = models.TextField(max_length=600, blank=True)
+    image = models.ImageField(
+        upload_to="categories/", blank=True, null=True,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
+    )
+    icon = models.CharField(max_length=40, blank=True)
+
+    class Meta(OrderedModel.Meta):
+        verbose_name = "قسم"
+        verbose_name_plural = "الأقسام"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(order__gte=0), name="category_order_nonnegative"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["is_active", "order"], name="category_active_order_idx")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Product(OrderedModel):
+    category = models.ForeignKey(
+        Category, on_delete=models.PROTECT, related_name="products"
+    )
+    description = models.CharField(max_length=300, blank=True)
+    long_description = models.TextField(max_length=3000, blank=True)
+    price = models.DecimalField(
+        max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    old_price = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    image = models.ImageField(
+        upload_to="products/", blank=True, null=True,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
+    )
+    is_featured = models.BooleanField(default=False)
+    is_popular = models.BooleanField(default=False)
+    is_available = models.BooleanField(default=True)
+    preparation_minutes = models.PositiveSmallIntegerField(
+        default=15, validators=[MaxValueValidator(180)]
+    )
+    calories = models.PositiveSmallIntegerField(
+        blank=True, null=True, validators=[MaxValueValidator(5000)]
+    )
+    tags = models.JSONField(default=list, blank=True, validators=[validate_tags])
+
+    class Meta(OrderedModel.Meta):
+        verbose_name = "صنف"
+        verbose_name_plural = "الأصناف"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price__gt=0), name="product_price_positive"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(old_price__isnull=True) | models.Q(old_price__gte=models.F("price")),
+                name="product_old_price_not_below_price",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(order__gte=0), name="product_order_nonnegative"
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["category", "is_active", "is_available", "order"],
+                name="product_menu_order_idx",
+            ),
+            models.Index(
+                fields=["is_active", "is_featured", "order"], name="product_featured_idx"
+            ),
+            models.Index(
+                fields=["is_active", "is_popular", "order"], name="product_popular_idx"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self) -> None:
+        super().clean()
+        if self.old_price is not None and self.old_price < self.price:
+            raise ValidationError({"old_price": "السعر القديم يجب ألا يقل عن السعر الحالي."})
+
+    def save(self, *args, **kwargs):
+        self.price = quantize_money(self.price)
+        if self.old_price is not None:
+            self.old_price = quantize_money(self.old_price)
+        super().save(*args, **kwargs)
+
+
+class Branch(OrderedModel):
+    address = models.CharField(max_length=250, validators=[validate_non_blank])
+    phone = models.CharField(max_length=20, validators=[validate_phone])
+    map_url = models.URLField(
+        max_length=500, blank=True, validators=[SafeURLValidator()]
+    )
+    latitude = models.DecimalField(
+        max_digits=9, decimal_places=6, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("-90")), MaxValueValidator(Decimal("90"))],
+    )
+    longitude = models.DecimalField(
+        max_digits=9, decimal_places=6, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("-180")), MaxValueValidator(Decimal("180"))],
+    )
+    opening_hours = models.JSONField(
+        default=dict, blank=True, validators=[validate_opening_hours]
+    )
+    image = models.ImageField(
+        upload_to="branches/", blank=True, null=True,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
+    )
+
+    class Meta(OrderedModel.Meta):
+        verbose_name = "فرع"
+        verbose_name_plural = "الفروع"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(order__gte=0), name="branch_order_nonnegative"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["is_active", "order"], name="branch_active_order_idx")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self) -> None:
+        super().clean()
+        validate_coordinate(self.latitude, -90, 90, "خط العرض")
+        validate_coordinate(self.longitude, -180, 180, "خط الطول")
+
+    def save(self, *args, **kwargs):
+        self.phone = normalize_phone(self.phone)
+        super().save(*args, **kwargs)
+
+
+class Order(models.Model):
+    FULFILLMENT_CHOICES = (
+        ("delivery", "توصيل"),
+        ("pickup", "استلام من الفرع"),
+    )
+    PAYMENT_CHOICES = (
+        ("cash", "نقدًا"),
+        ("card_on_delivery", "بطاقة عند الاستلام"),
+        ("paymob", "دفع أونلاين عبر Paymob"),
+    )
+    PAYMENT_STATUS_CHOICES = (
+        ("not_required", "غير مطلوب"),
+        ("pending", "بانتظار الدفع"),
+        ("paid", "مدفوع"),
+        ("failed", "فشل الدفع"),
+        ("refunded", "مسترد"),
+    )
+    STATUS_CHOICES = (
+        ("pending", "قيد الانتظار"),
+        ("confirmed", "تم التأكيد"),
+        ("preparing", "جارٍ التحضير"),
+        ("on_the_way", "في الطريق"),
+        ("completed", "مكتمل"),
+        ("cancelled", "ملغي"),
+    )
+
+    order_number = models.UUIDField(
+        default=uuid.uuid4, unique=True, editable=False
+    )
+    customer_name = models.CharField(
+        max_length=80, validators=[ARABIC_NAME, validate_non_blank]
+    )
+    phone = models.CharField(max_length=20, validators=[validate_phone])
+    email = models.EmailField(blank=True)
+    address = models.CharField(max_length=250, blank=True)
+    area = models.CharField(max_length=100, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    branch = models.ForeignKey(
+        Branch, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="orders",
+    )
+    fulfillment_type = models.CharField(
+        max_length=12, choices=FULFILLMENT_CHOICES, default="delivery"
+    )
+    payment_method = models.CharField(
+        max_length=20, choices=PAYMENT_CHOICES, default="cash"
+    )
+    payment_status = models.CharField(
+        max_length=16, choices=PAYMENT_STATUS_CHOICES,
+        default="not_required", db_index=True,
+    )
+    subtotal = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    delivery_fee = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    total = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    status = models.CharField(
+        max_length=16, choices=STATUS_CHOICES, default="pending", db_index=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "طلب"
+        verbose_name_plural = "الطلبات"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(subtotal__gte=0), name="order_subtotal_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(delivery_fee__gte=0), name="order_delivery_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(total__gte=0), name="order_total_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fulfillment_type__in=["delivery", "pickup"]),
+                name="order_valid_fulfillment",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(payment_method__in=["cash", "card_on_delivery", "paymob"]),
+                name="order_valid_payment",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(payment_status__in=[
+                    "not_required", "pending", "paid", "failed", "refunded"
+                ]),
+                name="order_valid_payment_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=[
+                    "pending", "confirmed", "preparing", "on_the_way", "completed", "cancelled"
+                ]),
+                name="order_valid_status",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "-created_at"], name="order_status_created_idx"),
+            models.Index(fields=["phone", "-created_at"], name="order_phone_created_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order_number} - {self.customer_name}"
+
+    def clean(self) -> None:
+        super().clean()
+        if self.fulfillment_type == "delivery":
+            if not self.address.strip():
+                raise ValidationError({"address": "عنوان التوصيل مطلوب."})
+            if not self.area.strip():
+                raise ValidationError({"area": "المنطقة مطلوبة لخدمة التوصيل."})
+        elif self.fulfillment_type == "pickup" and self.branch_id is None:
+            raise ValidationError({"branch": "اختر فرعًا لاستلام الطلب."})
+        if self.total != self.subtotal + self.delivery_fee:
+            raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي قيمة الأصناف ورسوم التوصيل."})
+
+    def save(self, *args, **kwargs):
+        self.phone = normalize_phone(self.phone)
+        self.subtotal = quantize_money(self.subtotal)
+        self.delivery_fee = quantize_money(self.delivery_fee)
+        self.total = quantize_money(self.total)
+        super().save(*args, **kwargs)
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(
+        Product, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="order_items",
+    )
+    product_name = models.CharField(max_length=140)
+    unit_price = models.DecimalField(
+        max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    quantity = models.PositiveIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    line_total = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    class Meta:
+        verbose_name = "صنف طلب"
+        verbose_name_plural = "أصناف الطلب"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1) & models.Q(quantity__lte=100),
+                name="order_item_quantity_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(unit_price__gt=0) & models.Q(line_total__gt=0),
+                name="order_item_money_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.quantity} × {self.product_name}"
+
+    def save(self, *args, **kwargs):
+        self.unit_price = quantize_money(self.unit_price)
+        self.line_total = quantize_money(self.unit_price * self.quantity)
+        super().save(*args, **kwargs)
+
+
+class PaymentAttempt(models.Model):
+    PROVIDER_CHOICES = (("paymob", "Paymob"),)
+    STATUS_CHOICES = (
+        ("pending", "بانتظار الدفع"),
+        ("paid", "مدفوع"),
+        ("failed", "فشل الدفع"),
+        ("expired", "منتهي"),
+        ("refunded", "مسترد"),
+    )
+
+    order = models.ForeignKey(
+        Order, on_delete=models.CASCADE, related_name="payment_attempts"
+    )
+    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES, default="paymob")
+    intention_id = models.CharField(max_length=80, blank=True, null=True, unique=True)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending", db_index=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, default="EGP")
+    transaction_id = models.CharField(max_length=80, blank=True, null=True, unique=True)
+    error_code = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "محاولة دفع"
+        verbose_name_plural = "محاولات الدفع"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["order", "status"], name="payment_order_status_idx")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order.order_number} - {self.status}"
+
+    def save(self, *args, **kwargs):
+        self.amount = quantize_money(self.amount)
+        super().save(*args, **kwargs)
+
+
+class PaymentEvent(models.Model):
+    attempt = models.ForeignKey(
+        PaymentAttempt, on_delete=models.CASCADE, related_name="events"
+    )
+    dedupe_key = models.CharField(max_length=64, unique=True)
+    transaction_id = models.CharField(max_length=80, db_index=True)
+    event_type = models.CharField(max_length=30)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    success = models.BooleanField(default=False)
+    details = models.JSONField(default=dict, blank=True)
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "حدث دفع"
+        verbose_name_plural = "أحداث الدفع"
+        ordering = ["-received_at"]
+
+    def __str__(self) -> str:
+        return f"{self.transaction_id} - {self.event_type}"
+
+    def save(self, *args, **kwargs):
+        self.amount = quantize_money(self.amount)
+        super().save(*args, **kwargs)
+
+
+class WhatsAppNotification(models.Model):
+    AUDIENCE_CHOICES = (("customer", "العميل"), ("admin", "الإدارة"))
+    STATUS_CHOICES = (
+        ("pending", "في الانتظار"),
+        ("sending", "جارٍ الإرسال"),
+        ("sent", "تم الإرسال"),
+        ("failed", "فشل الإرسال"),
+    )
+
+    order = models.ForeignKey(
+        Order, on_delete=models.CASCADE, related_name="whatsapp_notifications"
+    )
+    audience = models.CharField(max_length=12, choices=AUDIENCE_CHOICES)
+    recipient = models.CharField(max_length=20)
+    template_name = models.CharField(max_length=80)
+    language_code = models.CharField(max_length=10, default="ar")
+    parameters = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending", db_index=True)
+    dedupe_key = models.CharField(max_length=64, unique=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    provider_message_id = models.CharField(max_length=120, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    sent_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        verbose_name = "إشعار واتساب"
+        verbose_name_plural = "إشعارات واتساب"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["status", "next_attempt_at"], name="whatsapp_queue_idx")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order.order_number} - {self.audience} - {self.status}"

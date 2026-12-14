@@ -1,0 +1,56 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { BarChart3, ClipboardList, LogOut, MapPin, Settings, UtensilsCrossed } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import styles from './Dashboard.module.css';
+
+const links = [
+  { to: '/dashboard', label: 'الطلبات', icon: ClipboardList, end: true },
+  { to: '/dashboard/stats', label: 'الإحصائيات', icon: BarChart3, end: false },
+  { to: '/dashboard/menu', label: 'المنيو', icon: UtensilsCrossed, end: false },
+  { to: '/dashboard/settings', label: 'الإعدادات', icon: Settings, end: false },
+  { to: '/dashboard/branches', label: 'الفروع', icon: MapPin, end: false },
+];
+
+export function DashboardLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/dashboard/login', { replace: true });
+  };
+
+  return (
+    <div className={styles.shell} dir="rtl">
+      <aside className={styles.sidebar}>
+        <div className={styles.brand}>
+          <span className={styles.brandName}>لوحة تحكم الحاوي</span>
+          <span className={styles.brandSub}>إدارة المطعم</span>
+        </div>
+        <nav className={styles.nav} aria-label="أقسام لوحة التحكم">
+          {links.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className={styles.sidebarFooter}>
+          <span className={styles.userName}>{user?.username}</span>
+          <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
+            <LogOut size={16} />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+      <main className={styles.main}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}

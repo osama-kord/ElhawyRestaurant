@@ -1,0 +1,18 @@
+.breadcrumb { display: flex; min-height: 3.1rem; align-items: center; gap: .45rem; color: #a08f80; font-size: .72rem; }
+.breadcrumb a { display: inline-flex; align-items: center; gap: .35rem; transition: color .2s ease; }
+.breadcrumb a:hover { color: var(--espresso); }
+.breadcrumb > svg { opacity: .55; }
+.breadcrumb span { color: var(--espresso); font-weight: 700; }
+.whatsapp { position: fixed; z-index: 50; inset-inline-end: 1.25rem; bottom: 1.25rem; display: flex; height: 3.5rem; align-items: center; gap: .6rem; padding-inline: 1rem; border: 3px solid rgba(255, 255, 255, .75); border-radius: 999px; color: #fff; background: #287c4b; box-shadow: 0 12px 32px rgba(26, 89, 53, .25); font-size: .76rem; font-weight: 800; transition: transform .2s ease, background .2s ease; }
+.whatsapp:hover { background: #216b40; transform: translateY(-3px); }
+.mobileCartBar { display: none; }
+@media (max-width: 700px) {
+  .whatsapp { inset-inline-end: .8rem; bottom: 5.6rem; width: 3.35rem; height: 3.35rem; justify-content: center; padding: 0; border-width: 2px; }
+  .whatsapp span { display: none; }
+  .mobileCartBar { position: fixed; z-index: 55; inset-inline: 0; bottom: 0; display: block; padding: .7rem .85rem calc(.7rem + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .15); background: rgba(23, 20, 18, .96); backdrop-filter: blur(12px); }
+  .mobileCartBar .btn { width: 100%; min-height: 3.15rem; justify-content: start; padding-inline: 1rem; }
+  .mobileCartBar .btn > span:not(.mobileCartCount) { font-size: .8rem; }
+  .mobileCartBar .btn b { margin-inline-start: auto; font-size: .85rem; }
+  .mobileCartCount { display: grid; min-width: 1.55rem; height: 1.55rem; place-items: center; border-radius: 50%; color: var(--cream); background: var(--espresso); font-family: Arial, sans-serif; font-size: .68rem; }
+}
+@media (max-width: 700px) { body { padding-bottom: 0; } }

@@ -1,0 +1,8 @@
+.page { position: relative; display: grid; min-height: 65vh; place-items: center; overflow: hidden; padding: 4rem 1.5rem; text-align: center; background: var(--espresso); }
+.page::before { position: absolute; width: 32rem; height: 32rem; border-radius: 50%; background: radial-gradient(circle, rgba(246, 165, 28, .12), transparent 68%); content: ''; }
+.arc { position: absolute; width: min(45rem, 100vw); height: min(45rem, 100vw); border: 1px solid rgba(246, 165, 28, .1); border-radius: 50%; box-shadow: 0 0 0 4rem rgba(246, 165, 28, .02), 0 0 0 8rem rgba(246, 165, 28, .015); }
+.content { position: relative; z-index: 1; display: grid; justify-items: center; color: var(--cream); }
+.icon { display: grid; width: 5rem; height: 5rem; margin-bottom: .75rem; place-items: center; border: 1px solid rgba(246, 165, 28, .25); border-radius: 50%; color: var(--saffron); background: rgba(246, 165, 28, .07); }
+.code { color: var(--saffron); font-family: Arial, sans-serif; font-size: clamp(4.5rem, 14vw, 8rem); line-height: 1; letter-spacing: -.07em; }
+.content h1 { margin-top: .75rem; font-size: clamp(1.6rem, 4vw, 2.5rem); }
+.content p { max-width: 30rem; margin-block: .75rem 1.5rem; color: rgba(248, 243, 235, .58); font-size: .85rem; line-height: 1.8; }

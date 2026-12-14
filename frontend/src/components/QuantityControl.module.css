@@ -1,0 +1,11 @@
+.control { display: inline-flex; height: 2.9rem; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .6); }
+.control button { display: grid; width: 2.75rem; height: 100%; place-items: center; padding: 0; border: 0; color: var(--espresso); background: transparent; }
+.control button:first-child { border-radius: 999px 0 0 999px; }
+[dir='ltr'] .control button:first-child { border-radius: 0 999px 999px 0; }
+.control button:last-child { border-radius: 0 999px 999px 0; }
+[dir='ltr'] .control button:last-child { border-radius: 999px 0 0 999px; }
+.control button:hover:not(:disabled) { background: var(--cream-deep); }
+.control span { min-width: 2rem; text-align: center; font-family: Arial, sans-serif; font-size: .85rem; font-weight: 700; }
+.compact { height: 2.2rem; }
+.compact button { width: 2rem; }
+.compact span { min-width: 1.55rem; font-size: .75rem; }

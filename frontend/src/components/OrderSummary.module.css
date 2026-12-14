@@ -1,0 +1,30 @@
+.summary { padding: 1.5rem; border: 1px solid var(--line); border-radius: 1.35rem; background: rgba(255, 255, 255, .62); box-shadow: var(--shadow-sm); }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.2rem; }
+.heading h2 { font-size: 1.25rem; }
+.heading > span { padding: .35rem .6rem; border-radius: 999px; color: var(--olive); background: var(--olive-light); font-size: .68rem; font-weight: 700; }
+.items { display: grid; gap: .85rem; margin-bottom: 1.2rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--line); }
+.item { display: flex; align-items: center; gap: .7rem; }
+.item img { width: 2.9rem; height: 2.9rem; flex: 0 0 auto; border-radius: .7rem; object-fit: cover; }
+.item > div { display: grid; min-width: 0; flex: 1; gap: .15rem; }
+.item strong { overflow: hidden; font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+.item span, .item small { color: var(--muted); font-size: .65rem; }
+.item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > b { font-size: .7rem; white-space: nowrap; }
+.totals { display: grid; gap: .85rem; margin: 0; }
+.totals > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.totals dt { color: var(--muted); font-size: .78rem; }
+.totals dd { margin: 0; font-size: .8rem; font-weight: 700; }
+.totals .free { color: var(--olive); }
+.totals .grandTotal { margin-top: .3rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.grandTotal dt { color: var(--espresso); font-size: .95rem; font-weight: 800; }
+.grandTotal dd { font-size: 1.3rem; font-weight: 800; }
+.minimum { display: flex; align-items: start; gap: .55rem; margin-top: 1rem; padding: .75rem; border-radius: .75rem; color: #8a5a16; background: #fff0d6; font-size: .7rem; line-height: 1.6; }
+.minimum svg { margin-top: .1rem; }
+.minimum p { display: grid; gap: .1rem; }
+.minimum strong { font-size: .78rem; }
+.minimumMet { display: flex; align-items: center; gap: .45rem; margin-top: 1rem; color: var(--olive); font-size: .7rem; }
+.minimumMet span { display: grid; width: 1.2rem; height: 1.2rem; place-items: center; border-radius: 50%; background: var(--olive-light); font-family: Arial, sans-serif; font-size: .65rem; }
+.checkout { margin-top: 1.25rem; }
+.footer { margin-top: .85rem; }
+.taxNote { margin-top: .8rem; color: #a08f80; font-size: .62rem; text-align: center; }
+@media (max-width: 520px) { .summary { padding: 1.2rem; } }

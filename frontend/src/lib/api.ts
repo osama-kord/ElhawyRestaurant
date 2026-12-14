@@ -1,0 +1,157 @@
+import type {
+  ApiList,
+  AuthUser,
+  Branch,
+  Category,
+  ManageBranch,
+  ManageBranchPatch,
+  ManageOrder,
+  ManageProduct,
+  ManageProductPatch,
+  ManageSettingsPatch,
+  OrderPayload,
+  OrderResponse,
+  OrderStatus,
+  OwnerStats,
+  PaymentCheckoutResponse,
+  Product,
+  Settings,
+} from '../types';
+
+const configuredBase = import.meta.env.VITE_API_URL as string | undefined;
+export const API_BASE = (configuredBase || '/api').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  status: number;
+  details: unknown;
+
+  constructor(message: string, status: number, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.details = details;
+  }
+}
+
+const resolveUrl = (path: string) => {
+  if (/^https?:\/\//.test(path)) return path;
+  if (API_BASE.startsWith('http')) {
+    const base = new URL(API_BASE);
+    const basePath = base.pathname.replace(/\/$/, '');
+    if (path === basePath || path.startsWith(`${basePath}/`)) return `${base.origin}${path}`;
+    return `${base.origin}${basePath}/${path.replace(/^\/+/, '')}`;
+  }
+  if (path === API_BASE || path.startsWith(`${API_BASE}/`)) return path;
+  return `${API_BASE}/${path.replace(/^\/+/, '')}`;
+};
+
+const readCookie = (name: string): string | null => {
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+};
+
+const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  let response: Response;
+  try {
+    const headers = new Headers(init?.headers);
+    headers.set('Accept', 'application/json');
+    if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    const method = (init?.method || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') {
+      const csrfToken = readCookie('csrftoken');
+      if (csrfToken) headers.set('X-CSRFToken', csrfToken);
+    }
+    response = await fetch(resolveUrl(path), { ...init, headers, credentials: 'include' });
+  } catch {
+    throw new ApiError('تعذر الاتصال بالمطعم. تحقق من الاتصال وحاول مرة أخرى.', 0);
+  }
+
+  if (!response.ok) {
+    let details: unknown;
+    try {
+      details = await response.json();
+    } catch {
+      details = null;
+    }
+    const data = details && typeof details === 'object'
+      ? details as Record<string, unknown>
+      : {};
+    const message = data.detail
+      ? String(data.detail)
+      : data.message
+        ? String(data.message)
+        : `حدث خطأ أثناء تنفيذ الطلب (${response.status}).`;
+    throw new ApiError(message, response.status, details);
+  }
+
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+};
+
+const collectPages = async <T>(path: string): Promise<T[]> => {
+  const all: T[] = [];
+  let next: string | null = path;
+  let pageCount = 0;
+  while (next && pageCount < 30) {
+    const page: ApiList<T> | T[] = await request<ApiList<T> | T[]>(next);
+    if (Array.isArray(page)) return [...all, ...page];
+    all.push(...(page.results || []));
+    next = page.next || null;
+    pageCount += 1;
+  }
+  return all;
+};
+
+export const api = {
+  settings: () => request<Settings>('/settings/'),
+  categories: () => collectPages<Category>('/categories/').then((items) => items.filter((item) => item.is_active !== false).sort((a, b) => a.order - b.order)),
+  products: (filters?: { category?: string; search?: string; featured?: boolean; popular?: boolean }) => {
+    const params = new URLSearchParams();
+    if (filters?.category) params.set('category', filters.category);
+    if (filters?.search?.trim()) params.set('search', filters.search.trim());
+    if (filters?.featured) params.set('featured', 'true');
+    if (filters?.popular) params.set('popular', 'true');
+    const query = params.toString();
+    return collectPages<Product>(`/products/${query ? `?${query}` : ''}`).then((items) =>
+      items.sort((a, b) => a.order - b.order),
+    );
+  },
+  product: (slug: string) => request<Product>(`/products/${encodeURIComponent(slug)}/`),
+  branches: () => collectPages<Branch>('/branches/').then((items) => items.filter((item) => item.is_active !== false).sort((a, b) => a.order - b.order)),
+  createOrder: (payload: OrderPayload) =>
+    request<OrderResponse>('/orders/', { method: 'POST', body: JSON.stringify(payload) }),
+  createPaymobCheckout: (orderNumber: string) =>
+    request<PaymentCheckoutResponse>(`/orders/${encodeURIComponent(orderNumber)}/payments/paymob/`, { method: 'POST' }),
+  trackOrder: (orderNumber: string) =>
+    request<OrderResponse>(`/orders/${encodeURIComponent(orderNumber)}/track/`),
+  authCsrf: () => request<{ ok: boolean }>('/auth/csrf/'),
+  authLogin: (username: string, password: string) =>
+    request<AuthUser>('/auth/login/', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  authLogout: () => request<{ ok: boolean }>('/auth/logout/', { method: 'POST' }),
+  authMe: () => request<AuthUser>('/auth/me/'),
+  manageOrders: (filters?: { status?: OrderStatus; search?: string; page?: number }) => {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.search?.trim()) params.set('search', filters.search.trim());
+    if (filters?.page && filters.page > 1) params.set('page', String(filters.page));
+    const query = params.toString();
+    return request<ApiList<ManageOrder>>(`/manage/orders/${query ? `?${query}` : ''}`);
+  },
+  manageOrder: (orderNumber: string) =>
+    request<ManageOrder>(`/manage/orders/${encodeURIComponent(orderNumber)}/`),
+  manageOrderStatus: (orderNumber: string, status: OrderStatus) =>
+    request<ManageOrder>(`/manage/orders/${encodeURIComponent(orderNumber)}/status/`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+  manageProducts: () => request<ManageProduct[]>('/manage/products/'),
+  manageProductPatch: (id: number, patch: ManageProductPatch) =>
+    request<ManageProduct>(`/manage/products/${id}/`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  manageSettings: () => request<Settings>('/manage/settings/'),
+  manageStats: () => request<OwnerStats>('/manage/stats/'),
+  manageSettingsPatch: (patch: ManageSettingsPatch) =>
+    request<Settings>('/manage/settings/', { method: 'PATCH', body: JSON.stringify(patch) }),
+  manageBranches: () => request<ManageBranch[]>('/manage/branches/'),
+  manageBranchPatch: (id: number, patch: ManageBranchPatch) =>
+    request<ManageBranch>(`/manage/branches/${id}/`, { method: 'PATCH', body: JSON.stringify(patch) }),
+};

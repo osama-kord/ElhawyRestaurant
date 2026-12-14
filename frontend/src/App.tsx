@@ -1,0 +1,49 @@
+import { Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { AboutPage } from './pages/AboutPage';
+import { BranchesPage } from './pages/BranchesPage';
+import { CartPage } from './pages/CartPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { ContactPage } from './pages/ContactPage';
+import { HomePage } from './pages/HomePage';
+import { MenuPage } from './pages/MenuPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { OffersPage } from './pages/OffersPage';
+import { OrderSuccessPage } from './pages/OrderSuccessPage';
+import { DashboardBranchesPage } from './pages/dashboard/BranchesPage';
+import { DashboardLayout } from './pages/dashboard/DashboardLayout';
+import { DashboardLoginPage } from './pages/dashboard/LoginPage';
+import { DashboardMenuPage } from './pages/dashboard/MenuPage';
+import { DashboardOrdersPage } from './pages/dashboard/OrdersPage';
+import { DashboardSettingsPage } from './pages/dashboard/SettingsPage';
+import { DashboardStatsPage } from './pages/dashboard/StatsPage';
+import { RequireStaff } from './pages/dashboard/RequireStaff';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="dashboard/login" element={<DashboardLoginPage />} />
+      <Route path="dashboard" element={<RequireStaff />}>
+        <Route element={<DashboardLayout />}>
+          <Route index element={<DashboardOrdersPage />} />
+          <Route path="stats" element={<DashboardStatsPage />} />
+          <Route path="menu" element={<DashboardMenuPage />} />
+          <Route path="settings" element={<DashboardSettingsPage />} />
+          <Route path="branches" element={<DashboardBranchesPage />} />
+        </Route>
+      </Route>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        <Route path="menu" element={<MenuPage />} />
+        <Route path="offers" element={<OffersPage />} />
+        <Route path="branches" element={<BranchesPage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="contact" element={<ContactPage />} />
+        <Route path="cart" element={<CartPage />} />
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="order-success/:orderNumber" element={<OrderSuccessPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+from django.contrib.auth import authenticate, login, logout
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+
+class AuthThrottle(ScopedRateThrottle):
+    scope = "auth"
+
+
+def user_payload(user) -> dict:
+    return {
+        "username": user.username,
+        "is_staff": user.is_staff,
+        "is_superuser": user.is_superuser,
+    }
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class LoginView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request: Request) -> Response:
+        username = str(request.data.get("username", "")).strip()
+        password = str(request.data.get("password", ""))
+        if not username or not password:
+            return Response(
+                {"detail": "اسم المستخدم وكلمة المرور مطلوبان."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = authenticate(request, username=username, password=password)
+        if user is None:
+            return Response(
+                {"detail": "اسم المستخدم أو كلمة المرور غير صحيحة."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        if not user.is_staff:
+            return Response(
+                {"detail": "هذا الحساب لا يملك صلاحية دخول لوحة التحكم."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        login(request, user)
+        return Response(user_payload(user))
+
+
+class LogoutView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request: Request) -> Response:
+        logout(request)
+        return Response({"ok": True})
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class MeView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    throttle_scope = "auth"
+
+    def get(self, request: Request) -> Response:
+        user = request.user
+        if not user.is_authenticated or not user.is_staff:
+            return Response(
+                {"detail": "يلزم تسجيل الدخول لتنفيذ هذا الإجراء."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        return Response(user_payload(user))
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class CsrfView(APIView):
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthThrottle]
+    throttle_scope = "auth"
+
+    def get(self, request: Request) -> Response:
+        return Response({"ok": True})

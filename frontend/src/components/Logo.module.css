@@ -1,0 +1,12 @@
+.logo { display: inline-flex; align-items: center; gap: .65rem; color: var(--espresso); }
+.mark { display: grid; width: 2.9rem; height: 3.2rem; place-items: center; color: var(--saffron); }
+.mark svg { width: 100%; height: 100%; }
+.words { display: grid; line-height: 1; }
+.words strong { font-size: 1.85rem; font-weight: 800; letter-spacing: -.065em; }
+.words small { margin-top: .32rem; font-family: Arial, sans-serif; font-size: .55rem; font-weight: 700; letter-spacing: .24em; }
+.inverse { color: var(--cream); }
+.inverse .mark { color: var(--saffron); }
+.compact .mark { width: 2.4rem; height: 2.7rem; }
+.compact .words strong { font-size: 1.55rem; }
+.compact .words small { font-size: .48rem; }
+[dir='ltr'] .words strong { font-family: Arial, sans-serif; font-size: 1.35rem; letter-spacing: .02em; }

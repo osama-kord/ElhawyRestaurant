@@ -1,0 +1,211 @@
+export interface ApiList<T> {
+  results: T[];
+  count?: number;
+  next?: string | null;
+  previous?: string | null;
+}
+
+export type OpeningHours = string | Record<string, string>;
+
+export interface Settings {
+  id: number;
+  name: string;
+  tagline: string;
+  phone: string;
+  whatsapp: string;
+  address: string;
+  opening_hours: OpeningHours;
+  delivery_fee: number | string;
+  minimum_order: number | string;
+  currency: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  image: string | null;
+  icon: string | null;
+  order: number;
+  is_active?: boolean;
+  product_count?: number;
+}
+
+export interface Product {
+  id: number;
+  category: number;
+  category_name: string;
+  category_slug?: string;
+  name: string;
+  slug: string;
+  description: string;
+  long_description: string;
+  price: number | string;
+  old_price: number | string | null;
+  image: string | null;
+  is_featured: boolean;
+  is_popular: boolean;
+  is_available: boolean;
+  preparation_minutes: number;
+  calories: number | null;
+  tags: string[];
+  order: number;
+}
+
+export interface Branch {
+  id: number;
+  name: string;
+  slug: string;
+  address: string;
+  phone: string;
+  map_url: string;
+  latitude: number | string | null;
+  longitude: number | string | null;
+  opening_hours: OpeningHours;
+  image: string | null;
+  is_active?: boolean;
+  order: number;
+}
+
+export interface CartItem {
+  product: Product;
+  quantity: number;
+  note?: string;
+}
+
+export type FulfillmentType = 'delivery' | 'pickup';
+export type PaymentMethod = 'cash' | 'card_on_delivery' | 'paymob';
+export type PaymentStatus = 'not_required' | 'pending' | 'paid' | 'failed' | 'refunded';
+
+export interface OrderPayload {
+  customer_name: string;
+  phone: string;
+  email: string;
+  address: string;
+  area: string;
+  notes: string;
+  branch: number | null;
+  fulfillment_type: FulfillmentType;
+  payment_method: PaymentMethod;
+  items: Array<{ product_id: number; quantity: number }>;
+}
+
+export interface OrderItem {
+  id: number;
+  product: number | null;
+  product_name: string;
+  unit_price: number | string;
+  quantity: number;
+  line_total: number | string;
+}
+
+export interface PaymentCheckoutResponse {
+  order_number: string;
+  payment_status: PaymentStatus;
+  checkout_url: string;
+}
+
+export interface OrderResponse {
+  order_number: string;
+  status: string;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
+  fulfillment_type?: 'delivery' | 'pickup';
+  total: number | string;
+  subtotal?: number | string;
+  delivery_fee?: number | string;
+  branch_name?: string | null;
+  customer_name?: string;
+  phone?: string;
+  items: OrderItem[];
+  created_at?: string;
+}
+
+export type Language = 'ar' | 'en';
+
+export interface AuthUser {
+  username: string;
+  is_staff: boolean;
+  is_superuser: boolean;
+}
+
+export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'on_the_way' | 'completed' | 'cancelled';
+
+export interface ManageOrder {
+  order_number: string;
+  customer_name: string;
+  phone: string;
+  email: string;
+  address: string;
+  area: string;
+  notes: string;
+  branch: number | null;
+  branch_name: string | null;
+  fulfillment_type: FulfillmentType;
+  fulfillment_display: string;
+  payment_method: PaymentMethod;
+  payment_display: string;
+  payment_status: PaymentStatus;
+  subtotal: number | string;
+  delivery_fee: number | string;
+  total: number | string;
+  currency: string;
+  status: OrderStatus;
+  status_display: string;
+  created_at: string;
+  items: OrderItem[];
+}
+
+export interface ManageProduct extends Product {
+  is_active: boolean;
+}
+
+export interface ManageBranch extends Branch {
+  is_active: boolean;
+}
+
+export interface ManageProductPatch {
+  name?: string;
+  price?: number | string;
+  is_available?: boolean;
+  is_active?: boolean;
+  is_featured?: boolean;
+  is_popular?: boolean;
+  description?: string;
+}
+
+export interface ManageSettingsPatch {
+  name?: string;
+  tagline?: string;
+  phone?: string;
+  whatsapp?: string;
+  address?: string;
+  delivery_fee?: number | string;
+  minimum_order?: number | string;
+  opening_hours?: OpeningHours;
+  currency?: string;
+}
+
+export interface ManageBranchPatch {
+  name?: string;
+  address?: string;
+  phone?: string;
+  is_active?: boolean;
+  order?: number;
+}
+
+export interface ToastMessage {
+  id: number;
+  message: string;
+  tone: 'success' | 'error' | 'info';
+}
+
+export interface OwnerStats {
+  currency: string;
+  today: { orders: number; revenue: number | string; pending: number };
+  totals: { orders: number; revenue: number | string; avg_order: number | string; completed: number };
+  status_counts: Record<OrderStatus, number>;
+  daily: Array<{ date: string; orders: number; revenue: number | string }>;
+  top_products: Array<{ name: string; quantity: number; revenue: number | string }>;
+}

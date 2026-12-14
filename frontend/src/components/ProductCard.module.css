@@ -1,0 +1,32 @@
+.card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, .62); box-shadow: var(--shadow-sm); transition: transform .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1), border-color .28s ease; }
+.card:hover { border-color: rgba(30, 17, 9, .18); box-shadow: var(--shadow); transform: translateY(-6px); }
+.imageWrap { position: relative; height: 15rem; overflow: hidden; background: var(--cream-deep); }
+.imageButton { width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
+.imageButton img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+.card:hover .imageButton img { transform: scale(1.07); }
+.badges { position: absolute; inset-inline-start: .85rem; top: .85rem; display: flex; align-items: start; gap: .4rem; pointer-events: none; }
+.badges span { display: inline-flex; align-items: center; gap: .3rem; padding: .38rem .6rem; border-radius: 999px; font-size: .64rem; font-weight: 800; letter-spacing: .01em; }
+.popular { color: var(--cream); background: rgba(20, 10, 4, .82); backdrop-filter: blur(8px); }
+.popular svg { color: var(--saffron); }
+.discount { color: var(--espresso); background: var(--saffron); box-shadow: 0 2px 8px rgba(245,163,24,.35); }
+.quickAdd { position: absolute; inset-inline-end: .85rem; bottom: .85rem; display: grid; width: 2.85rem; height: 2.85rem; place-items: center; padding: 0; border: 0; border-radius: 50%; color: var(--espresso); background: var(--saffron); box-shadow: 0 6px 18px rgba(30, 17, 9, .22); transition: transform .22s cubic-bezier(.4,0,.2,1), background .2s ease, box-shadow .2s ease; }
+.quickAdd:hover:not(:disabled) { background: #ffb830; box-shadow: 0 8px 24px rgba(30,17,9,.3); transform: rotate(90deg) scale(1.08); }
+.unavailableOverlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(23, 20, 18, .48); backdrop-filter: grayscale(1); }
+.unavailableOverlay span { padding: .6rem .9rem; border-radius: 999px; color: var(--cream); background: rgba(23, 20, 18, .85); font-size: .75rem; font-weight: 800; }
+.unavailableCard { opacity: .76; }
+.body { padding: 1.15rem; }
+.categoryRow { display: flex; min-height: 1.2rem; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; color: var(--olive); font-size: .68rem; font-weight: 800; }
+.categoryRow > div span { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: .62rem; font-weight: 500; }
+.titleButton { display: block; padding: 0; border: 0; color: var(--espresso); background: transparent; text-align: start; }
+.titleButton h3 { font-size: 1.2rem; font-weight: 800; line-height: 1.45; letter-spacing: -.025em; }
+.titleButton:hover { color: var(--olive); }
+.body > p { display: -webkit-box; min-height: 2.9rem; margin-top: .4rem; overflow: hidden; color: var(--muted); font-size: .74rem; line-height: 1.85; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.bottom { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: 1rem; }
+.priceWrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.priceWrap .price { font-size: 1.05rem; }
+.priceWrap .oldPrice { font-size: .68rem; }
+.detailsButton { display: grid; width: 2.35rem; height: 2.35rem; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--espresso); background: transparent; transition: color .2s ease, background .2s ease, border-color .2s ease; }
+.detailsButton:hover { border-color: var(--espresso); color: var(--cream); background: var(--espresso); }
+.tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .75rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+.tags span { display: inline-flex; align-items: center; gap: .25rem; color: #8a786a; font-size: .62rem; }
+@media (max-width: 520px) { .imageWrap { height: 14rem; } .body { padding: 1rem; } }

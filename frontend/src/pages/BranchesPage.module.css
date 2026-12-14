@@ -1,0 +1,26 @@
+.branchGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.card { overflow: hidden; border: 1px solid var(--line); border-radius: 1.45rem; background: rgba(255, 255, 255, .5); box-shadow: var(--shadow-sm); transition: transform .25s ease, box-shadow .25s ease; }
+.card:hover { box-shadow: var(--shadow); transform: translateY(-5px); }
+.image { position: relative; height: 15rem; overflow: hidden; background: var(--cream-deep); }
+.image::after { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(23, 20, 18, .45), transparent 55%); content: ''; }
+.image > img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.card:hover .image > img { transform: scale(1.04); }
+.number { position: absolute; z-index: 1; inset-inline-start: 1rem; top: 1rem; display: grid; width: 2.4rem; height: 2.4rem; place-items: center; border: 1px solid rgba(255, 255, 255, .25); border-radius: 50%; color: var(--cream); background: rgba(23, 20, 18, .5); backdrop-filter: blur(8px); font-family: Arial, sans-serif; font-size: .65rem; }
+.open { position: absolute; z-index: 1; inset-inline-start: 1rem; bottom: 1rem; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .7rem; border-radius: 999px; color: var(--cream); background: rgba(23, 20, 18, .72); font-size: .66rem; }
+.open i { width: .45rem; height: .45rem; border-radius: 50%; background: #a9c46b; box-shadow: 0 0 0 3px rgba(169, 196, 107, .15); }
+.content { padding: 1.45rem; }
+.kicker { color: var(--olive); font-family: Arial, sans-serif; font-size: .58rem; font-weight: 700; letter-spacing: .15em; }
+.content h2 { margin-block: .4rem 1.1rem; font-size: 1.4rem; line-height: 1.4; }
+.details { display: grid; gap: .75rem; }
+.details p, .details a { display: flex; align-items: start; gap: .55rem; color: var(--muted); font-size: .76rem; line-height: 1.7; }
+.details svg { margin-top: .12rem; color: var(--olive); }
+.details a:hover { color: var(--espresso); }
+.actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.actions .btn { min-height: 2.7rem; padding-inline: 1rem; font-size: .72rem; }
+.helpBar { display: flex; align-items: center; gap: 1.1rem; margin-top: 3rem; padding: 1.5rem 1.75rem; border-radius: 1.2rem; background: #eee4d6; }
+.helpIcon { display: grid; width: 4rem; height: 4rem; flex: 0 0 auto; place-items: center; border-radius: 1rem; color: var(--olive); background: var(--olive-light); }
+.helpBar > div { flex: 1; }
+.helpBar h3 { margin-bottom: .3rem; font-size: 1.1rem; }
+.helpBar p { color: var(--muted); font-size: .78rem; }
+@media (max-width: 1000px) { .branchGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .branchGrid { grid-template-columns: 1fr; } .image { height: 14rem; } .helpBar { align-items: start; flex-wrap: wrap; } .helpBar .btn { width: 100%; } }

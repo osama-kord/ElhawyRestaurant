@@ -1,0 +1,198 @@
+from __future__ import annotations
+
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+
+from django.db.models import Count, Q, Sum, TextField
+from django.db.models.functions import Cast, TruncDate
+from django.utils import timezone
+from rest_framework import generics, status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAdminUser
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from .models import Branch, Order, OrderItem, Product, RestaurantSettings
+from .serializers import OrderDetailSerializer
+from .serializers_manage import (
+    ManageBranchSerializer,
+    ManageBranchUpdateSerializer,
+    ManageProductSerializer,
+    ManageProductUpdateSerializer,
+    ManageSettingsSerializer,
+    OrderStatusUpdateSerializer,
+)
+from .services.orders import transition_order_status
+
+
+class ManageThrottle(ScopedRateThrottle):
+    scope = "manage"
+
+
+class ManagePagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+class ManageAuthMixin:
+    authentication_classes = [SessionAuthentication]
+    permission_classes = [IsAdminUser]
+    throttle_classes = [ManageThrottle]
+    throttle_scope = "manage"
+
+
+class ManageOrderListView(ManageAuthMixin, generics.ListAPIView):
+    serializer_class = OrderDetailSerializer
+    pagination_class = ManagePagination
+
+    def get_queryset(self):
+        queryset = (
+            Order.objects.select_related("branch")
+            .prefetch_related("items")
+            .annotate(order_number_text=Cast("order_number", output_field=TextField()))
+        )
+        params = self.request.query_params
+        status_filter = params.get("status", "").strip()
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        search = params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(order_number_text__icontains=search)
+                | Q(customer_name__icontains=search)
+                | Q(phone__icontains=search)
+            )
+        return queryset
+
+
+class ManageOrderDetailView(ManageAuthMixin, generics.RetrieveAPIView):
+    serializer_class = OrderDetailSerializer
+    queryset = Order.objects.select_related("branch").prefetch_related("items")
+    lookup_field = "order_number"
+    lookup_url_kwarg = "order_number"
+
+
+class ManageOrderStatusView(ManageAuthMixin, APIView):
+    def post(self, request, order_number):
+        order = generics.get_object_or_404(Order, order_number=order_number)
+        serializer = OrderStatusUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            transition_order_status(order, serializer.validated_data["status"])
+        except ValueError:
+            return Response(
+                {"detail": "لا يمكن نقل الطلب إلى هذه الحالة الآن."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        order.refresh_from_db()
+        return Response(OrderDetailSerializer(order).data)
+
+
+class ManageProductListView(ManageAuthMixin, generics.ListAPIView):
+    serializer_class = ManageProductSerializer
+    pagination_class = None
+    queryset = Product.objects.select_related("category").order_by("order", "name")
+
+
+class ManageProductUpdateView(ManageAuthMixin, generics.UpdateAPIView):
+    serializer_class = ManageProductUpdateSerializer
+    queryset = Product.objects.all()
+
+
+class ManageSettingsView(ManageAuthMixin, APIView):
+    def get(self, request):
+        return Response(ManageSettingsSerializer(RestaurantSettings.get_solo()).data)
+
+    def patch(self, request):
+        instance = RestaurantSettings.get_solo()
+        serializer = ManageSettingsSerializer(instance, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+
+class ManageBranchListView(ManageAuthMixin, generics.ListAPIView):
+    serializer_class = ManageBranchSerializer
+    pagination_class = None
+    queryset = Branch.objects.order_by("order", "name")
+
+
+class ManageBranchUpdateView(ManageAuthMixin, generics.UpdateAPIView):
+    serializer_class = ManageBranchUpdateSerializer
+    queryset = Branch.objects.all()
+
+
+def _money(value) -> str:
+    return str(Decimal(value or 0).quantize(Decimal("0.01")))
+
+
+class ManageStatsView(ManageAuthMixin, APIView):
+    """Owner sales overview. Revenue counts every order except cancelled ones."""
+
+    def get(self, request):
+        today = timezone.localdate()
+        week_start = today - timedelta(days=6)
+        week_start_dt = timezone.make_aware(datetime.combine(week_start, time.min))
+        active = Order.objects.exclude(status="cancelled")
+
+        today_rows = active.filter(created_at__date=today)
+        total_revenue = active.aggregate(value=Sum("total"))["value"]
+        total_orders = active.count()
+
+        status_counts = {key: 0 for key, _ in Order.STATUS_CHOICES}
+        for row in Order.objects.values("status").annotate(count=Count("id")):
+            status_counts[row["status"]] = row["count"]
+
+        daily_rows = (
+            active.filter(created_at__gte=week_start_dt)
+            .annotate(day=TruncDate("created_at", tzinfo=timezone.get_current_timezone()))
+            .values("day")
+            .annotate(orders=Count("id"), revenue=Sum("total"))
+        )
+        by_day = {row["day"]: row for row in daily_rows}
+        daily = []
+        for offset in range(7):
+            day = week_start + timedelta(days=offset)
+            row = by_day.get(day)
+            daily.append({
+                "date": day.isoformat(),
+                "orders": row["orders"] if row else 0,
+                "revenue": _money(row["revenue"] if row else 0),
+            })
+
+        top_products = [
+            {
+                "name": row["product_name"],
+                "quantity": row["quantity"],
+                "revenue": _money(row["revenue"]),
+            }
+            for row in (
+                OrderItem.objects.exclude(order__status="cancelled")
+                .values("product_name")
+                .annotate(quantity=Sum("quantity"), revenue=Sum("line_total"))
+                .order_by("-quantity", "-revenue")[:5]
+            )
+        ]
+
+        return Response({
+            "currency": RestaurantSettings.get_solo().currency,
+            "today": {
+                "orders": today_rows.count(),
+                "revenue": _money(today_rows.aggregate(value=Sum("total"))["value"]),
+                "pending": status_counts["pending"],
+            },
+            "totals": {
+                "orders": total_orders,
+                "revenue": _money(total_revenue),
+                "avg_order": _money(
+                    Decimal(total_revenue or 0) / total_orders if total_orders else 0
+                ),
+                "completed": status_counts["completed"],
+            },
+            "status_counts": status_counts,
+            "daily": daily,
+            "top_products": top_products,
+        })

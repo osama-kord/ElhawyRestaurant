@@ -1,0 +1,4 @@
+.empty { display: grid; min-height: 24rem; place-items: center; align-content: center; padding: 3rem 1.5rem; border: 1px dashed rgba(35, 21, 15, .18); border-radius: var(--radius-lg); text-align: center; background: rgba(255, 255, 255, .28); }
+.icon { display: grid; width: 5.5rem; height: 5.5rem; margin-bottom: 1.25rem; place-items: center; border-radius: 50%; color: var(--olive); background: var(--olive-light); }
+.empty h2 { margin-bottom: .65rem; font-size: clamp(1.5rem, 3vw, 2.2rem); line-height: 1.35; }
+.empty p { max-width: 31rem; margin: 0 auto 1.5rem; color: var(--muted); font-size: .9rem; line-height: 1.8; }

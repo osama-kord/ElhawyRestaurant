@@ -1,0 +1,80 @@
+from django.urls import path
+
+from .views import (
+    BranchListView,
+    CategoryListView,
+    OrderCreateView,
+    OrderTrackingView,
+    PaymobCheckoutView,
+    PaymobWebhookView,
+    ProductDetailView,
+    ProductListView,
+    RestaurantSettingsView,
+    health_view,
+)
+from .views_auth import CsrfView, LoginView, LogoutView, MeView
+from .views_manage import (
+    ManageBranchListView,
+    ManageBranchUpdateView,
+    ManageOrderDetailView,
+    ManageOrderListView,
+    ManageOrderStatusView,
+    ManageProductListView,
+    ManageProductUpdateView,
+    ManageSettingsView,
+    ManageStatsView,
+)
+
+urlpatterns = [
+    path("health/", health_view, name="health"),
+    path("settings/", RestaurantSettingsView.as_view(), name="settings"),
+    path("categories/", CategoryListView.as_view(), name="categories"),
+    path("products/", ProductListView.as_view(), name="products"),
+    path("products/<slug:slug>/", ProductDetailView.as_view(), name="product-detail"),
+    path("branches/", BranchListView.as_view(), name="branches"),
+    path("orders/", OrderCreateView.as_view(), name="orders-create"),
+    path(
+        "orders/<uuid:order_number>/track/",
+        OrderTrackingView.as_view(),
+        name="order-track",
+    ),
+    path(
+        "orders/<uuid:order_number>/payments/paymob/",
+        PaymobCheckoutView.as_view(),
+        name="paymob-checkout",
+    ),
+    path(
+        "payments/paymob/webhook/",
+        PaymobWebhookView.as_view(),
+        name="paymob-webhook",
+    ),
+    path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
+    path("auth/me/", MeView.as_view(), name="auth-me"),
+    path("auth/csrf/", CsrfView.as_view(), name="auth-csrf"),
+    path("manage/orders/", ManageOrderListView.as_view(), name="manage-orders"),
+    path(
+        "manage/orders/<uuid:order_number>/",
+        ManageOrderDetailView.as_view(),
+        name="manage-order-detail",
+    ),
+    path(
+        "manage/orders/<uuid:order_number>/status/",
+        ManageOrderStatusView.as_view(),
+        name="manage-order-status",
+    ),
+    path("manage/products/", ManageProductListView.as_view(), name="manage-products"),
+    path(
+        "manage/products/<int:pk>/",
+        ManageProductUpdateView.as_view(),
+        name="manage-product-update",
+    ),
+    path("manage/settings/", ManageSettingsView.as_view(), name="manage-settings"),
+    path("manage/stats/", ManageStatsView.as_view(), name="manage-stats"),
+    path("manage/branches/", ManageBranchListView.as_view(), name="manage-branches"),
+    path(
+        "manage/branches/<int:pk>/",
+        ManageBranchUpdateView.as_view(),
+        name="manage-branch-update",
+    ),
+]

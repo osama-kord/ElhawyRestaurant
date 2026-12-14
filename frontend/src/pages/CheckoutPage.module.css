@@ -1,0 +1,44 @@
+.steps { display: flex; max-width: 38rem; align-items: center; justify-content: center; gap: .7rem; margin: 0 auto 2rem; color: #9b8b7d; font-size: .7rem; font-weight: 700; }
+.steps > span { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.steps > span > b, .steps > span > svg { display: grid; width: 1.55rem; height: 1.55rem; place-items: center; padding: .3rem; border: 1px solid var(--line); border-radius: 50%; font-family: Arial, sans-serif; font-size: .65rem; }
+.steps .done { color: var(--olive); }
+.steps .done > svg { border-color: var(--olive); background: var(--olive-light); }
+.steps .current { color: var(--espresso); }
+.steps .current > b { border-color: var(--espresso); color: var(--cream); background: var(--espresso); }
+.steps > i { height: 1px; flex: 1; background: var(--line); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; gap: 2rem; }
+.formColumn { display: grid; gap: 1rem; }
+.formSection { padding: clamp(1.2rem, 3vw, 1.75rem); border: 1px solid var(--line); border-radius: 1.25rem; background: rgba(255, 255, 255, .48); }
+.sectionTitle { display: flex; align-items: start; gap: .75rem; margin-bottom: 1.4rem; }
+.sectionTitle > span { display: grid; width: 2.8rem; height: 2.8rem; flex: 0 0 auto; place-items: center; border-radius: .8rem; color: var(--olive); background: var(--olive-light); }
+.sectionTitle h2 { margin-bottom: .2rem; font-size: 1.1rem; }
+.sectionTitle p { color: var(--muted); font-size: .72rem; line-height: 1.6; }
+.fulfillment { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
+.choice { position: relative; display: grid; justify-items: start; gap: .4rem; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--espresso); background: #fffaf5; text-align: start; }
+.choice > svg { color: var(--muted); }
+.choice strong { font-size: .85rem; }
+.choice small { color: var(--muted); font-size: .65rem; }
+.choice > i, .payment > i { position: absolute; inset-inline-end: .85rem; top: .85rem; display: grid; width: 1.15rem; height: 1.15rem; place-items: center; border: 1px solid rgba(35, 21, 15, .22); border-radius: 50%; color: var(--cream); font-style: normal; }
+.choice.selected, .payment.selected { border-color: var(--olive); background: #f2f3e6; }
+.choice.selected > svg { color: var(--olive); }
+.choice.selected > i, .payment.selected > i { border-color: var(--olive); background: var(--olive); }
+.payments { display: grid; gap: .65rem; }
+.payment { position: relative; display: flex; align-items: center; gap: .75rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .9rem; color: var(--espresso); background: #fffaf5; text-align: start; }
+.payment > svg { color: var(--olive); }
+.payment > span { display: grid; gap: .2rem; }
+.payment strong { font-size: .8rem; }
+.payment small { color: var(--muted); font-size: .65rem; }
+.summaryColumn { position: sticky; top: calc(var(--header-height) + 5.5rem); }
+.localNotes { display: flex; align-items: start; gap: .4rem; color: #8a642d; font-size: .65rem; line-height: 1.6; }
+.localNotes svg { margin-top: .1rem; }
+.error { display: flex; align-items: start; gap: .55rem; margin-top: .8rem; padding: .85rem; border: 1px solid rgba(178, 67, 50, .18); border-radius: .8rem; color: #983e35; background: #fbe9e5; font-size: .73rem; line-height: 1.6; }
+.error svg { margin-top: .1rem; }
+.submit { width: 100%; margin-top: .9rem; }
+.spinner { animation: rotate .8s linear infinite; }
+.secure { display: flex; align-items: center; justify-content: center; gap: .35rem; margin-top: .7rem; color: #9b8b7d; font-size: .62rem; }
+.back { display: flex; width: fit-content; align-items: center; gap: .35rem; margin: 1rem auto 0; color: var(--muted); font-size: .7rem; }
+.back:hover { color: var(--espresso); }
+@keyframes rotate { to { transform: rotate(360deg); } }
+@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.25rem; } }
+@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .summaryColumn { position: static; } }
+@media (max-width: 480px) { .fulfillment { grid-template-columns: 1fr; } .steps { gap: .4rem; font-size: .62rem; } .steps > i { min-width: .75rem; } .formSection { padding: 1rem; } }

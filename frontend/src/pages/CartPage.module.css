@@ -1,0 +1,40 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; align-items: start; gap: 2rem; }
+.cartColumn { min-width: 0; }
+.cartTop { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.cartTop .eyebrow { margin-bottom: .3rem; }
+.cartTop h2 { font-size: 1.8rem; }
+.clearButton { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem .75rem; border: 0; border-radius: .7rem; color: #a0473c; background: transparent; font-size: .72rem; }
+.clearButton:hover { background: #f8e5df; }
+.fulfillment { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin-bottom: 1rem; }
+.fulfillmentOption { display: flex; align-items: center; gap: .7rem; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--espresso); background: rgba(255, 255, 255, .4); text-align: start; transition: border-color .2s ease, background .2s ease; }
+.fulfillmentOption > span { display: grid; width: 2.9rem; height: 2.9rem; flex: 0 0 auto; place-items: center; border-radius: .8rem; color: var(--muted); background: var(--cream-deep); }
+.fulfillmentOption > div { display: grid; flex: 1; gap: .2rem; }
+.fulfillmentOption strong { font-size: .85rem; }
+.fulfillmentOption small { color: var(--muted); font-size: .64rem; }
+.fulfillmentOption > i { width: 1rem; height: 1rem; border: 1px solid rgba(35, 21, 15, .25); border-radius: 50%; }
+.fulfillmentOption.selected { border-color: var(--olive); background: #f1f2e5; }
+.fulfillmentOption.selected > span { color: var(--olive); background: var(--olive-light); }
+.fulfillmentOption.selected > i { border: 3px solid #f1f2e5; background: var(--olive); box-shadow: 0 0 0 1px var(--olive); }
+.items { overflow: hidden; border: 1px solid var(--line); border-radius: 1.25rem; background: rgba(255, 255, 255, .45); }
+.item { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 1.1rem; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.image { height: 5.4rem; overflow: hidden; border-radius: .85rem; background: var(--cream-deep); }
+.image img { width: 100%; height: 100%; object-fit: cover; }
+.category { color: var(--olive); font-size: .64rem; font-weight: 800; }
+.itemInfo h3 { margin-block: .2rem .35rem; font-size: 1.05rem; }
+.itemInfo > p { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: .7rem; line-height: 1.7; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.note { display: flex; align-items: start; gap: .3rem; margin-top: .4rem; color: #8b6a3c; font-size: .64rem; line-height: 1.5; }
+.note svg { margin-top: .1rem; }
+.itemUnavailable .image { filter: grayscale(1); opacity: .6; }
+.unavailable { display: block; margin-top: .35rem; color: #a0473c; font-size: .65rem; font-weight: 700; }
+.itemActions { display: grid; justify-items: end; gap: .65rem; }
+.itemActions > b { font-size: .92rem; }
+.remove { display: grid; width: 1.9rem; height: 1.9rem; place-items: center; padding: 0; border: 0; border-radius: .5rem; color: #a08f80; background: transparent; }
+.remove:hover { color: #a0473c; background: #f8e5df; }
+.continue { display: inline-flex; align-items: center; gap: .45rem; margin-top: 1.1rem; color: var(--olive); font-size: .75rem; font-weight: 800; }
+.summaryColumn { position: sticky; top: calc(var(--header-height) + 5.5rem); }
+.secure { display: flex; align-items: center; justify-content: center; gap: .4rem; color: var(--olive); font-size: .7rem; }
+.unavailableWarning { margin-top: .75rem; color: #a0473c; font-size: .72rem; text-align: center; }
+@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.25rem; } .item { grid-template-columns: 5rem minmax(0, 1fr); } .itemActions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding-inline-start: 6rem; } }
+@media (max-width: 740px) { .layout { grid-template-columns: 1fr; } .summaryColumn { position: static; } .fulfillmentOption { padding: .85rem; } }
+@media (max-width: 480px) { .item { grid-template-columns: 4.5rem minmax(0, 1fr); gap: .75rem; padding: .9rem; } .image { height: 4.5rem; } .itemActions { padding-inline-start: 5.25rem; } .fulfillment { grid-template-columns: 1fr; } .fulfillmentOption small { font-size: .68rem; } }

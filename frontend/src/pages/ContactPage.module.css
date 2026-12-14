@@ -1,0 +1,17 @@
+.layout { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: clamp(2rem, 6vw, 5rem); }
+.infoColumn h2, .formCard h2 { margin-bottom: .8rem; font-size: clamp(1.8rem, 3.5vw, 2.7rem); line-height: 1.3; }
+.intro, .formCard > p { margin-bottom: 1.5rem; color: var(--muted); font-size: .86rem; line-height: 1.9; }
+.contactCards { display: grid; gap: .75rem; }
+.contactCard { display: flex; align-items: center; gap: .9rem; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: rgba(255, 255, 255, .42); transition: border-color .2s ease, background .2s ease; }
+a.contactCard:hover { border-color: rgba(116, 126, 67, .35); background: #fff; }
+.contactCard > span { display: grid; width: 3rem; height: 3rem; flex: 0 0 auto; place-items: center; border-radius: .85rem; color: var(--olive); background: var(--olive-light); }
+.contactCard > div { display: grid; gap: .2rem; }
+.contactCard strong { font-size: .8rem; }
+.contactCard p { color: var(--muted); font-size: .75rem; line-height: 1.6; }
+.directActions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.25rem; }
+.formCard { padding: clamp(1.5rem, 4vw, 2.5rem); border: 1px solid var(--line); border-radius: 1.5rem; background: #fffaf4; box-shadow: var(--shadow); }
+.formCard form { display: grid; gap: 1.1rem; }
+.formCard .field label small { font-size: .7rem; font-weight: 500; }
+.formNote { color: var(--muted); font-size: .72rem; text-align: center; }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 500px) { .directActions .btn { width: 100%; } .formCard { padding: 1.25rem; } }
