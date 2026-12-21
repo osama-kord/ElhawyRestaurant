@@ -169,7 +169,8 @@
   .nav { position: fixed; z-index: 50; inset-inline: 0; bottom: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; gap: 0; padding: .35rem .35rem calc(.35rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--white-line); background: rgba(30,17,9,.97); backdrop-filter: blur(10px); }
   .nav::-webkit-scrollbar { display: none; }
   .navLink { flex: 1 0 4.4rem; scroll-snap-align: start; flex-direction: column; justify-content: center; gap: .2rem; padding: .45rem .2rem; border-radius: .7rem; font-size: .68rem; text-align: center; }
-  .main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  /* Short pages (staff, branches) made phone browsers widen the page under the scrolling tab bar. */
+  .main { min-height: 100dvh; padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 900px) {
   .tabs { flex-wrap: nowrap; margin-inline: -1.25rem; padding-inline: 1.25rem; padding-bottom: .25rem; overflow-x: auto; scrollbar-width: none; }
@@ -238,3 +239,4 @@
   .couponForm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .couponWide, .couponForm > button { grid-column: 1 / -1; }
 }
+.roleTag { display: inline-block; margin-inline-start: .45rem; padding: .05rem .5rem; border-radius: 999px; background: rgba(246, 165, 28, .18); color: var(--saffron-light); font-size: .7rem; font-weight: 800; }

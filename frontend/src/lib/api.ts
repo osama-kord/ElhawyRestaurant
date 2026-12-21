@@ -14,6 +14,11 @@ import type {
   ManageOrder,
   ManageProduct,
   ManageProductPatch,
+  ManageProductInput,
+  ManageCategory,
+  ManageCategoryInput,
+  StaffMember,
+  StaffInput,
   ManageSettingsPatch,
   OrderPayload,
   OrderResponse,
@@ -80,7 +85,8 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   try {
     const headers = new Headers(init?.headers);
     headers.set('Accept', 'application/json');
-    if (init?.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    // FormData sets its own multipart boundary.
+    if (init?.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const method = (init?.method || 'GET').toUpperCase();
     if (method !== 'GET' && method !== 'HEAD') {
       const csrfToken = readCookie('csrftoken');
@@ -111,6 +117,12 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+};
+
+const imageForm = (file: File) => {
+  const form = new FormData();
+  form.append('image', file);
+  return form;
 };
 
 const collectPages = async <T>(path: string): Promise<T[]> => {
@@ -201,6 +213,25 @@ export const api = {
   manageProducts: () => request<ManageProduct[]>('/manage/products/'),
   manageProductPatch: (id: number, patch: ManageProductPatch) =>
     request<ManageProduct>(`/manage/products/${id}/`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  manageCreateProduct: (input: ManageProductInput) =>
+    request<ManageProduct>('/manage/products/', { method: 'POST', body: JSON.stringify(input) }),
+  manageUpdateProduct: (id: number, input: ManageProductInput) =>
+    request<ManageProduct>(`/manage/products/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
+  manageDeleteProduct: (id: number) => request<void>(`/manage/products/${id}/`, { method: 'DELETE' }),
+  manageProductImage: (id: number, file: File) => request<ManageProduct>(`/manage/products/${id}/image/`, { method: 'POST', body: imageForm(file) }),
+  manageDeleteProductImage: (id: number) => request<ManageProduct>(`/manage/products/${id}/image/`, { method: 'DELETE' }),
+  manageCategories: () => request<ManageCategory[]>('/manage/categories/'),
+  manageCreateCategory: (input: ManageCategoryInput) =>
+    request<ManageCategory>('/manage/categories/', { method: 'POST', body: JSON.stringify(input) }),
+  manageUpdateCategory: (id: number, input: ManageCategoryInput) =>
+    request<ManageCategory>(`/manage/categories/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
+  manageDeleteCategory: (id: number) => request<void>(`/manage/categories/${id}/`, { method: 'DELETE' }),
+  manageCategoryImage: (id: number, file: File) => request<ManageCategory>(`/manage/categories/${id}/image/`, { method: 'POST', body: imageForm(file) }),
+  manageStaff: () => request<StaffMember[]>('/manage/staff/'),
+  manageCreateStaff: (input: StaffInput) =>
+    request<StaffMember>('/manage/staff/', { method: 'POST', body: JSON.stringify(input) }),
+  manageUpdateStaff: (id: number, input: StaffInput) =>
+    request<StaffMember>(`/manage/staff/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
   manageSettings: () => request<Settings>('/manage/settings/'),
   manageStats: () => request<OwnerStats>('/manage/stats/'),
   manageSettingsPatch: (patch: ManageSettingsPatch) =>

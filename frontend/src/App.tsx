@@ -21,6 +21,8 @@ import { DashboardStatsPage } from './pages/dashboard/StatsPage';
 import { DashboardZonesPage } from './pages/dashboard/ZonesPage';
 import { DashboardCouponsPage } from './pages/dashboard/CouponsPage';
 import { RequireStaff } from './pages/dashboard/RequireStaff';
+import { RequireManager } from './pages/dashboard/RequireManager';
+import { DashboardStaffPage } from './pages/dashboard/StaffPage';
 
 export default function App() {
   return (
@@ -31,12 +33,15 @@ export default function App() {
         <Route path="dashboard" element={<RequireStaff />}>
           <Route element={<DashboardLayout />}>
             <Route index element={<DashboardOrdersPage />} />
-            <Route path="stats" element={<DashboardStatsPage />} />
             <Route path="menu" element={<DashboardMenuPage />} />
-            <Route path="settings" element={<DashboardSettingsPage />} />
-            <Route path="branches" element={<DashboardBranchesPage />} />
-            <Route path="zones" element={<DashboardZonesPage />} />
-            <Route path="coupons" element={<DashboardCouponsPage />} />
+            <Route element={<RequireManager />}>
+              <Route path="stats" element={<DashboardStatsPage />} />
+              <Route path="settings" element={<DashboardSettingsPage />} />
+              <Route path="branches" element={<DashboardBranchesPage />} />
+              <Route path="zones" element={<DashboardZonesPage />} />
+              <Route path="coupons" element={<DashboardCouponsPage />} />
+              <Route path="staff" element={<DashboardStaffPage />} />
+            </Route>
           </Route>
         </Route>
       </Route>

@@ -1,22 +1,27 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Bike, ClipboardList, LogOut, MapPin, Settings, TicketPercent, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Bike, ClipboardList, LogOut, MapPin, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { ROLE_LABELS, isManager } from './roles';
 import styles from './Dashboard.module.css';
 
+// Cashiers see the first two; everything else is for the owner and managers.
 const links = [
-  { to: '/dashboard', label: 'الطلبات', icon: ClipboardList, end: true },
-  { to: '/dashboard/stats', label: 'الإحصائيات', icon: BarChart3, end: false },
-  { to: '/dashboard/menu', label: 'المنيو', icon: UtensilsCrossed, end: false },
-  { to: '/dashboard/settings', label: 'الإعدادات', icon: Settings, end: false },
-  { to: '/dashboard/coupons', label: 'الكوبونات', icon: TicketPercent, end: false },
-  { to: '/dashboard/zones', label: 'المناطق', icon: Bike, end: false },
-  { to: '/dashboard/branches', label: 'الفروع', icon: MapPin, end: false },
+  { to: '/dashboard', label: 'الطلبات', icon: ClipboardList, end: true, managers: false },
+  { to: '/dashboard/menu', label: 'المنيو', icon: UtensilsCrossed, end: false, managers: false },
+  { to: '/dashboard/stats', label: 'الإحصائيات', icon: BarChart3, end: false, managers: true },
+  { to: '/dashboard/coupons', label: 'الكوبونات', icon: TicketPercent, end: false, managers: true },
+  { to: '/dashboard/zones', label: 'المناطق', icon: Bike, end: false, managers: true },
+  { to: '/dashboard/branches', label: 'الفروع', icon: MapPin, end: false, managers: true },
+  { to: '/dashboard/staff', label: 'الموظفين', icon: Users, end: false, managers: true },
+  { to: '/dashboard/settings', label: 'الإعدادات', icon: Settings, end: false, managers: true },
 ];
 
 export function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const manager = isManager(user);
+  const visible = links.filter((link) => manager || !link.managers);
   // The orders page adds a "(2) new orders" prefix on top of this.
   useEffect(() => { document.title = 'لوحة تحكم الحاوي'; }, []);
 
@@ -33,7 +38,7 @@ export function DashboardLayout() {
           <span className={styles.brandSub}>إدارة المطعم</span>
         </div>
         <nav className={styles.nav} aria-label="أقسام لوحة التحكم">
-          {links.map(({ to, label, icon: Icon, end }) => (
+          {visible.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -46,7 +51,10 @@ export function DashboardLayout() {
           ))}
         </nav>
         <div className={styles.sidebarFooter}>
-          <span className={styles.userName}>{user?.username}</span>
+          <span className={styles.userName}>
+            {user?.name || user?.username}
+            <span className={styles.roleTag}>{ROLE_LABELS[manager ? 'manager' : 'cashier']}</span>
+          </span>
           <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
             <LogOut size={16} />
             <span>تسجيل الخروج</span>

@@ -223,10 +223,63 @@ export interface OrderResponse {
 
 export type Language = 'ar' | 'en';
 
+export type StaffRole = 'manager' | 'cashier';
+
 export interface AuthUser {
   username: string;
+  name?: string;
   is_staff: boolean;
   is_superuser: boolean;
+  /** manager: the whole dashboard. cashier: orders and sold-out switches only. */
+  role?: StaffRole | null;
+}
+
+export interface StaffMember {
+  id: number;
+  username: string;
+  name: string;
+  role: StaffRole;
+  is_active: boolean;
+  is_superuser: boolean;
+  last_login: string | null;
+  date_joined: string;
+  is_me: boolean;
+}
+
+export interface StaffInput {
+  username?: string;
+  name?: string;
+  role?: StaffRole;
+  password?: string;
+  is_active?: boolean;
+}
+
+export interface ManageCategory extends Category {
+  is_active: boolean;
+  product_count: number;
+}
+
+export type ManageCategoryInput = Partial<Pick<ManageCategory, 'name' | 'description' | 'is_active' | 'order' | 'slug'>>;
+
+export interface MenuOptionInput { id?: number; name: string; price_delta: string | number; is_available: boolean }
+export interface MenuOptionGroupInput { id?: number; name: string; min_select: number; max_select: number; options: MenuOptionInput[] }
+
+export interface ManageProductInput {
+  category?: number;
+  name?: string;
+  slug?: string;
+  description?: string;
+  long_description?: string;
+  price?: string | number;
+  old_price?: string | number | null;
+  is_active?: boolean;
+  is_available?: boolean;
+  is_featured?: boolean;
+  is_popular?: boolean;
+  preparation_minutes?: number;
+  calories?: number | null;
+  tags?: string[];
+  option_groups?: MenuOptionGroupInput[];
 }
 
 export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'on_the_way' | 'completed' | 'cancelled';

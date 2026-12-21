@@ -37,6 +37,14 @@ bash ~/ElhawyRestaurant/deploy/pythonanywhere_setup.sh
 cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py createsuperuser
 ```
 
+- الدخول من `https://DOMAIN/dashboard` (مفيش لينك ليها في الموقع، عن قصد).
+- الحساب ده هو "صاحب الحساب": مدير على طول، ومحدش يقدر يوقفه أو يغيّر صلاحيته من اللوحة.
+- باقي الموظفين بيتعملوا من اللوحة نفسها (صفحة **الموظفين**)، كل واحد بحساب لوحده:
+  - **كاشير**: الطلبات، ويعلّم صنف إنه خلص، ويوقف استقبال الطلبات مؤقتًا. مش بيشوف الإحصائيات ولا الأسعار ولا الكوبونات ولا الإعدادات.
+  - **مدير**: كل اللوحة، ومنها إضافة الأصناف والموظفين.
+- لو موظف ساب الشغل: اقفل حسابه من نفس الصفحة، وهيتطرد من أي جهاز كان فاتح عليه. ولو حد نسي كلمة السر: "كلمة سر جديدة".
+- الأصناف والأقسام والصور بتتضاف من **المنيو** في اللوحة. الصور بتتصغّر لوحدها وبتتحفظ في `backend/media/products/`، وأمر النسخة الاحتياطية اللي تحت بياخدها معاه.
+
 ## تحديث الموقع بعد أي تعديل
 ابني الفرونت على جهازك (`bash deploy/build_frontend.sh`) واعمل commit وpush، وبعدين على PythonAnywhere شغّل `bash ~/ElhawyRestaurant/deploy/pythonanywhere_setup.sh`.
 
@@ -45,8 +53,9 @@ cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py crea
 ## نسخة احتياطية يومية (مهم)
 من تبويب **Tasks** في PythonAnywhere اعمل Scheduled task يومية (مثلًا الساعة 5 الصبح) بالأمر ده:
 ```bash
-cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py backup_db --keep 14
+cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py backup_db --keep 14 && tar -czf backups/media-latest.tar.gz --exclude=og media
 ```
+(الجزء التاني بياخد نسخة من صور الأصناف اللي اترفعت من اللوحة.)
 النسخ بتتحفظ في `backend/backups/` (آخر 14 يوم). للاسترجاع:
 ```bash
 cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py loaddata backups/<اسم الملف>.json.gz
