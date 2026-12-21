@@ -19,3 +19,4 @@ backend/staticfiles/
 .vscode/
 .DS_Store
 Thumbs.db
+backend/backups/
