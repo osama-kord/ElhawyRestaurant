@@ -101,8 +101,8 @@ const ar = {
   madeWithFire: 'متبل بمحبة، ومشوي على نار',
   loading: 'لحظة واحدة...',
   retry: 'حاول تاني',
-  offlineTitle: 'عرض تجريبي',
-  offlineText: 'تعذر الاتصال بالخادم، بنعرض بيانات تعريفية مؤقتة. تأكد من تشغيل الـ API قبل إرسال الطلب.',
+  offlineTitle: 'نسخة محفوظة من المنيو',
+  offlineText: 'الاتصال ضعيف دلوقتي، فبنعرض نسخة مؤقتة من المنيو. استنى ثواني وحاول تاني قبل ما تأكد طلبك.',
   whatsapp: 'تواصل واتساب',
   callUs: 'اتصل بنا',
   getDirections: 'الاتجاهات على الخريطة',
@@ -113,7 +113,7 @@ const ar = {
   filter: 'تصفية',
   results: 'نتيجة',
   saved: 'وفرت',
-  serviceUnavailable: 'الخدمة غير متاحة حاليًا. حاول مرة أخرى بعد تشغيل الخادم.',
+  serviceUnavailable: 'مش قادرين نوصل للمطعم دلوقتي. اتأكد من الإنترنت وحاول تاني بعد لحظات.',
   formSent: 'جهّزنا لك رسالة جاهزة، ابعتها لنا على واتساب.',
   noContact: 'بيانات التواصل لسه متسجّلاش. تقدر ترجع بعدين.',
   previous: 'السابق',
@@ -122,8 +122,8 @@ const ar = {
   language: 'English',
   searchOpen: 'فتح البحث',
   cartAdd: 'إضافة',
-  localNote: 'ملاحظة محلية للطلب',
-  localNoteHint: 'الملاحظة تظهر في سلتك، ولن تُرسل مع الطلب لأن الـ API لا يدعمها.',
+  localNote: 'ملاحظة للمطبخ',
+  localNoteHint: 'ملاحظتك هتوصل للمطبخ مع الطلب.',
   offerTitle: 'عروض تسخّن الوحش',
   offerSubtitle: 'أطباق مختارة بأسعار أحلى، لفترة محدودة.',
   aboutTitle: 'من النار.. بدأت حكايتنا',
@@ -177,7 +177,6 @@ const ar = {
   contactMessagePlaceholder: 'اكتب رسالتك',
   sendWhatsapp: 'ابعث على واتساب',
   sendCall: 'اتصل بالمطعم',
-  demoNote: 'بيانات تجريبية للعرض',
   available: 'متاح',
   orderSummary: 'ملخص الطلب',
   item: 'طبق',
@@ -202,17 +201,40 @@ const ar = {
   customerNote: 'ملاحظة للطلب',
   popularSearches: 'عمليات بحث شائعة',
   select: 'اختار',
+  chooseOptions: 'اختار طلبك',
+  from: 'من',
+  customizable: 'فيه اختيارات',
+  requiredChoice: 'إجباري',
+  optionalChoice: 'اختياري',
+  pickOne: 'اختار واحد',
+  pickUpTo: 'اختار لحد',
+  completeChoices: 'كمّل الاختيارات المطلوبة',
+  deliveryZone: 'منطقة التوصيل',
+  chooseZone: 'اختار منطقتك',
+  zoneRequired: 'اختار منطقة التوصيل',
+  zoneMinimum: 'الحد الأدنى للمنطقة دي',
+  openNow: 'مفتوح دلوقتي',
+  closedNow: 'مقفول دلوقتي',
+  closesAt: 'بيقفل',
+  opensAt: 'بيفتح',
+  ordersPaused: 'الطلبات متوقفة مؤقتًا',
+  closedOrderingTitle: 'مش بنستقبل طلبات دلوقتي',
+  closedOrderingText: 'تقدر تجهّز سلتك، وتأكد الطلب أول ما نفتح.',
+  tomorrow: 'بكرة',
+  today: 'النهارده',
+  addOrUpdate: 'أضف للسلة',
 } as const;
 
 type TranslationKey = keyof typeof ar;
 
 const en: Record<TranslationKey, string> = {
+  chooseOptions: 'Customise', from: 'from', customizable: 'Customisable', requiredChoice: 'Required', optionalChoice: 'Optional', pickOne: 'Pick one', pickUpTo: 'Pick up to', completeChoices: 'Complete the required choices', deliveryZone: 'Delivery area', chooseZone: 'Choose your area', zoneRequired: 'Choose your delivery area', zoneMinimum: 'Minimum for this area', openNow: 'Open now', closedNow: 'Closed now', closesAt: 'Closes', opensAt: 'Opens', ordersPaused: 'Orders paused', closedOrderingTitle: 'Not taking orders right now', closedOrderingText: 'Build your cart now and confirm as soon as we open.', tomorrow: 'tomorrow', today: 'today', addOrUpdate: 'Add to cart',
   home: 'Home', skipToContent: 'Skip to main content', breadcrumbs: 'Breadcrumb', menu: 'Menu', offers: 'Offers', branches: 'Branches', about: 'Our story', contact: 'Contact', cart: 'Cart', checkout: 'Checkout', order: 'Your order',
   search: 'Find your favourite dish...', searchPlaceholder: 'Search by dish or ingredient...', searchTitle: 'What are you craving?', orderNow: 'Order now', exploreMenu: 'Explore menu', viewMenu: 'View menu', viewCart: 'View cart', addToCart: 'Add to cart', addedToCart: 'Added to your cart', unavailable: 'Currently unavailable', outOfStock: 'Sold out', details: 'Details', quantity: 'Quantity', close: 'Close',
   all: 'All', featured: 'Elhawy picks', popular: 'Best sellers', new: 'New', delivery: 'Delivery', pickup: 'Pickup', subtotal: 'Subtotal', deliveryFee: 'Delivery fee', total: 'Total', minimumOrder: 'Minimum order', free: 'Free', clearCart: 'Clear cart', remove: 'Remove', emptyCart: 'Your cart is waiting', emptyCartText: 'Pick something hot from our grill and we will handle the rest.', continueShopping: 'Browse menu',
   name: 'Full name', phone: 'Mobile number', email: 'Email', address: 'Full address', area: 'Area', branch: 'Branch', chooseBranch: 'Choose a branch', notes: 'Order notes', notesPlaceholder: 'Any special preparation instructions?', payment: 'Payment method', cash: 'Cash on delivery', cardOnDelivery: 'Card on delivery', onlinePayment: 'Pay online', payOnline: 'Pay online', redirectingPayment: 'Taking you to the secure payment page...', paymentStatus: 'Payment status', paymentPending: 'Awaiting payment', paymentPaid: 'Paid', paymentFailed: 'Payment failed', paymentRefunded: 'Refunded', paymentPendingTitle: 'Your order is saved, but payment is not complete', paymentPendingText: 'Complete secure payment so we can confirm your order and start preparing it.', paymentFailedTitle: 'Payment was not completed', paymentFailedText: 'Your order is saved. You can retry payment without placing it again.', retryPayment: 'Retry payment', paymentError: 'Payment could not be started. Please try again.', placeOrder: 'Place order', processing: 'Sending your order...', required: 'This field is required', invalidPhone: 'Enter a valid mobile number', invalidEmail: 'Enter a valid email address', deliveryAddressRequired: 'Enter your delivery address and area', branchRequired: 'Choose a pickup branch', minOrderError: 'Add more items to reach the minimum', orderSuccess: 'Order received!', orderSuccessText: 'We received your order and will start preparing it after confirmation. Return here to check its status.', orderNumber: 'Order number', status: 'Status', trackOrder: 'Track order', backHome: 'Back home',
-  noResults: 'No matching results', noResultsText: 'Try another search or choose a different category.', resetFilters: 'Reset search', sort: 'Sort', recommended: 'Recommended', priceLow: 'Price: low to high', priceHigh: 'Price: high to low', nameSort: 'Name', categories: 'Categories', ourStory: 'Our story', followUs: 'Follow us', quickLinks: 'Quick links', contactInfo: 'Contact', openingHours: 'Opening hours', rights: 'All rights reserved', madeWithFire: 'Seasoned with love, grilled over fire', loading: 'One moment...', retry: 'Try again', offlineTitle: 'Preview data', offlineText: 'The server is unavailable. Temporary content is shown; start the API before placing an order.', whatsapp: 'Chat on WhatsApp', callUs: 'Call us', getDirections: 'Get directions', allBranches: 'All branches', learnMore: 'Learn more', calories: 'kcal', minutes: 'min', filter: 'Filter', results: 'results', saved: 'save', serviceUnavailable: 'Service unavailable. Start the server and try again.', formSent: 'Your message is ready. Send it on WhatsApp.', noContact: 'Contact details are not configured yet.', previous: 'Previous', next: 'Next', menuLabel: 'Open navigation', language: 'العربية', searchOpen: 'Open search', cartAdd: 'Add', localNote: 'Local cart note', localNoteHint: 'This note stays in your cart because the API does not support item notes.', offerTitle: 'Offers worth gathering for', offerSubtitle: 'Selected dishes, better prices, for a limited time.', aboutTitle: 'Our story started with fire', aboutSubtitle: 'An Egyptian grill with a modern soul and homely warmth.', contactTitle: 'We are close by', contactSubtitle: 'A question, idea or special order? Send it over.', menuTitle: 'A menu for every craving', menuSubtitle: 'Charcoal grills, hot sandwiches and complete meals.', branchesTitle: 'Your nearest branch', branchesSubtitle: 'Choose your spot. The grill is already on.',
-  freeDelivery: 'Fast delivery', freshDaily: 'Fresh daily', charcoal: 'Charcoal grilled', securePayment: 'Pay on delivery', satisfiedCustomers: 'Happy guests', yearsExperience: 'Years of craft', dishes: 'Signature dishes', branchesCount: 'Branches', hours: 'Hours', heroEyebrow: 'Egyptian grills, modern spirit', heroCopy: 'Perfectly seasoned meat, a live fire and a table that stays full. From the first bite to the last, everything is made with care.', freshBadge: 'Fresh every day', fireBadge: 'Charcoal grilled', ratingBadge: 'Great taste', bestSellersEyebrow: 'Crowd favourites', bestSellersTitle: 'Elhawy best sellers', bestSellersText: 'The dishes everyone comes back for, fresh off the grill.', promoEyebrow: 'Elhawy offer', promoTitle: 'Better together', promoText: 'Mixed grills, sides and drinks. Perfect for a big table without the planning.', promoButton: 'Explore offers', categoriesEyebrow: 'Something for everyone', categoriesTitle: 'Pick your mood', categoriesText: 'From a quick bite to a full feast.', stepsEyebrow: 'Easy ordering', stepsTitle: 'Three steps to your table', step1: 'Choose your dishes', step1Text: 'Browse the menu and add what you love.', step2: 'Confirm', step2Text: 'Add your details and choose delivery or pickup.', step3: 'Enjoy', step3Text: 'We grill and prepare. You enjoy every bite.', testimonialsEyebrow: 'Real words', testimonialsTitle: 'Around the table', branchEyebrow: 'Near you', branchTitle: 'Come by, the fire is on', branchText: 'Comfortable seating, quick service and flavour that feels familiar.', appTitle: 'Hungry? Elhawy is closer than you think', appText: 'Order online and choose branch pickup or delivery to your door.', contactNamePlaceholder: 'Your name', contactMessagePlaceholder: 'Your message', sendWhatsapp: 'Send on WhatsApp', sendCall: 'Call the restaurant', demoNote: 'Preview data', available: 'Available', orderSummary: 'Order summary', item: 'item', items: 'items', or: 'or', viewAll: 'View all', special: 'Special offer', menuBreadcrumb: 'Menu', offersBreadcrumb: 'Offers', branchesBreadcrumb: 'Branches', aboutBreadcrumb: 'About Elhawy', contactBreadcrumb: 'Contact', cartBreadcrumb: 'Cart', checkoutBreadcrumb: 'Checkout', successBreadcrumb: 'Order received', notFoundTitle: 'Page not found', notFoundText: 'The link may have changed or this page no longer exists.', notFoundButton: 'Back home', noOffers: 'No active offers right now', noOffersText: 'New offers are coming soon.', previousPrice: 'Was', customerNote: 'Order note', popularSearches: 'Popular searches', select: 'Select',
+  noResults: 'No matching results', noResultsText: 'Try another search or choose a different category.', resetFilters: 'Reset search', sort: 'Sort', recommended: 'Recommended', priceLow: 'Price: low to high', priceHigh: 'Price: high to low', nameSort: 'Name', categories: 'Categories', ourStory: 'Our story', followUs: 'Follow us', quickLinks: 'Quick links', contactInfo: 'Contact', openingHours: 'Opening hours', rights: 'All rights reserved', madeWithFire: 'Seasoned with love, grilled over fire', loading: 'One moment...', retry: 'Try again', offlineTitle: 'Saved copy of the menu', offlineText: 'Connection is weak right now, so we are showing a temporary menu. Wait a moment and try again before ordering.', whatsapp: 'Chat on WhatsApp', callUs: 'Call us', getDirections: 'Get directions', allBranches: 'All branches', learnMore: 'Learn more', calories: 'kcal', minutes: 'min', filter: 'Filter', results: 'results', saved: 'save', serviceUnavailable: 'We cannot reach the restaurant right now. Check your connection and try again shortly.', formSent: 'Your message is ready. Send it on WhatsApp.', noContact: 'Contact details are not configured yet.', previous: 'Previous', next: 'Next', menuLabel: 'Open navigation', language: 'العربية', searchOpen: 'Open search', cartAdd: 'Add', localNote: 'Note for the kitchen', localNoteHint: 'Your note goes to the kitchen with your order.', offerTitle: 'Offers worth gathering for', offerSubtitle: 'Selected dishes, better prices, for a limited time.', aboutTitle: 'Our story started with fire', aboutSubtitle: 'An Egyptian grill with a modern soul and homely warmth.', contactTitle: 'We are close by', contactSubtitle: 'A question, idea or special order? Send it over.', menuTitle: 'A menu for every craving', menuSubtitle: 'Charcoal grills, hot sandwiches and complete meals.', branchesTitle: 'Your nearest branch', branchesSubtitle: 'Choose your spot. The grill is already on.',
+  freeDelivery: 'Fast delivery', freshDaily: 'Fresh daily', charcoal: 'Charcoal grilled', securePayment: 'Pay on delivery', satisfiedCustomers: 'Happy guests', yearsExperience: 'Years of craft', dishes: 'Signature dishes', branchesCount: 'Branches', hours: 'Hours', heroEyebrow: 'Egyptian grills, modern spirit', heroCopy: 'Perfectly seasoned meat, a live fire and a table that stays full. From the first bite to the last, everything is made with care.', freshBadge: 'Fresh every day', fireBadge: 'Charcoal grilled', ratingBadge: 'Great taste', bestSellersEyebrow: 'Crowd favourites', bestSellersTitle: 'Elhawy best sellers', bestSellersText: 'The dishes everyone comes back for, fresh off the grill.', promoEyebrow: 'Elhawy offer', promoTitle: 'Better together', promoText: 'Mixed grills, sides and drinks. Perfect for a big table without the planning.', promoButton: 'Explore offers', categoriesEyebrow: 'Something for everyone', categoriesTitle: 'Pick your mood', categoriesText: 'From a quick bite to a full feast.', stepsEyebrow: 'Easy ordering', stepsTitle: 'Three steps to your table', step1: 'Choose your dishes', step1Text: 'Browse the menu and add what you love.', step2: 'Confirm', step2Text: 'Add your details and choose delivery or pickup.', step3: 'Enjoy', step3Text: 'We grill and prepare. You enjoy every bite.', testimonialsEyebrow: 'Real words', testimonialsTitle: 'Around the table', branchEyebrow: 'Near you', branchTitle: 'Come by, the fire is on', branchText: 'Comfortable seating, quick service and flavour that feels familiar.', appTitle: 'Hungry? Elhawy is closer than you think', appText: 'Order online and choose branch pickup or delivery to your door.', contactNamePlaceholder: 'Your name', contactMessagePlaceholder: 'Your message', sendWhatsapp: 'Send on WhatsApp', sendCall: 'Call the restaurant', available: 'Available', orderSummary: 'Order summary', item: 'item', items: 'items', or: 'or', viewAll: 'View all', special: 'Special offer', menuBreadcrumb: 'Menu', offersBreadcrumb: 'Offers', branchesBreadcrumb: 'Branches', aboutBreadcrumb: 'About Elhawy', contactBreadcrumb: 'Contact', cartBreadcrumb: 'Cart', checkoutBreadcrumb: 'Checkout', successBreadcrumb: 'Order received', notFoundTitle: 'Page not found', notFoundText: 'The link may have changed or this page no longer exists.', notFoundButton: 'Back home', noOffers: 'No active offers right now', noOffersText: 'New offers are coming soon.', previousPrice: 'Was', customerNote: 'Order note', popularSearches: 'Popular searches', select: 'Select',
 };
 
 interface LanguageContextValue {
@@ -239,7 +261,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    document.title = language === 'ar' ? 'الحاوي | ELHAWY GRILL' : 'Elhawy Grill | الحاوي';
     try {
       localStorage.setItem(STORAGE_KEY, language);
     } catch {
@@ -249,7 +270,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const toggleLanguage = useCallback(() => setLanguage((current) => (current === 'ar' ? 'en' : 'ar')), []);
   const value = useMemo<LanguageContextValue>(
-    () => ({ language, dir: language === 'ar' ? 'rtl' : 'ltr', locale: language === 'ar' ? 'ar-EG' : 'en-US', setLanguage, toggleLanguage, t: (key) => (language === 'ar' ? ar[key] : en[key]) }),
+    () => ({ language, dir: language === 'ar' ? 'rtl' : 'ltr', locale: language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', setLanguage, toggleLanguage, t: (key) => (language === 'ar' ? ar[key] : en[key]) }),
     [language, toggleLanguage],
   );
 

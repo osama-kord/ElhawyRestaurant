@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
 import { demoBranches, demoCategories, demoProducts, demoSettings } from '../lib/demo';
-import type { Branch, Category, OrderPayload, OrderResponse, Product, Settings } from '../types';
+import type { Branch, Category, DeliveryZone, OrderPayload, OrderResponse, Product, Settings } from '../types';
 
 export const queryKeys = {
   settings: ['settings'] as const,
@@ -9,6 +9,7 @@ export const queryKeys = {
   products: (filters?: object) => ['products', filters || {}] as const,
   product: (slug: string) => ['product', slug] as const,
   branches: ['branches'] as const,
+  deliveryZones: ['delivery-zones'] as const,
   order: (number: string) => ['order', number] as const,
 };
 
@@ -18,6 +19,8 @@ export const useSettings = () => {
   const query = useQuery({
     ...queryOptions,
     queryKey: queryKeys.settings,
+    // Re-check every minute so the open/closed badge stays truthful on a long visit.
+    refetchInterval: 60_000,
     queryFn: async () => {
       try {
         return { data: await api.settings(), fallback: false };
@@ -118,10 +121,19 @@ export const useBranches = () => {
   return { ...query, data: query.data?.data ?? [], isFallback: query.data?.fallback ?? false };
 };
 
+export const useDeliveryZones = () => {
+  const query = useQuery({
+    ...queryOptions,
+    queryKey: queryKeys.deliveryZones,
+    queryFn: () => api.deliveryZones().catch(() => [] as DeliveryZone[]),
+  });
+  return { ...query, data: query.data ?? [] };
+};
+
 export const useCreateOrder = () => {
   const queryClient = useQueryClient();
-  return useMutation<OrderResponse, Error, OrderPayload>({
-    mutationFn: api.createOrder,
+  return useMutation<OrderResponse, Error, { payload: OrderPayload; idempotencyKey: string }>({
+    mutationFn: ({ payload, idempotencyKey }) => api.createOrder(payload, idempotencyKey),
     onSuccess: (order) => queryClient.setQueryData(queryKeys.order(order.order_number), order),
   });
 };

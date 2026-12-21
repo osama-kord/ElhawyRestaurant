@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { demoProducts, demoSettings } from '../lib/demo';
-import { calculateCartTotals, sortProducts, whatsappUrl } from '../lib/utils';
+import { calculateCartTotals, formatPrice, sortProducts, whatsappUrl } from '../lib/utils';
 import type { CartItem } from '../types';
 
 const items: CartItem[] = [
-  { product: demoProducts[0], quantity: 2 },
-  { product: demoProducts[7], quantity: 1 },
+  { key: String(demoProducts[0].id), product: demoProducts[0], quantity: 2, options: [] },
+  { key: String(demoProducts[7].id), product: demoProducts[7], quantity: 1, options: [] },
 ];
 
 describe('cart totals', () => {
@@ -25,7 +25,7 @@ describe('cart totals', () => {
   });
 
   it('reports the remaining minimum without charging delivery on an empty cart', () => {
-    const totals = calculateCartTotals([{ product: demoProducts[9], quantity: 1 }], { delivery_fee: 25, minimum_order: 150 }, 'delivery');
+    const totals = calculateCartTotals([{ key: 'x', product: demoProducts[9], quantity: 1, options: [] }], { delivery_fee: 25, minimum_order: 150 }, 'delivery');
     expect(totals.subtotal).toBe(30);
     expect(totals.deliveryFee).toBe(25);
     expect(totals.total).toBe(55);
@@ -45,5 +45,21 @@ describe('menu helpers', () => {
 
   it('creates an encoded WhatsApp link', () => {
     expect(whatsappUrl('+20 100 123 4567', 'مرحبا بالحاوي')).toContain('https://wa.me/201001234567?text=');
+  });
+});
+
+describe('formatPrice', () => {
+  it('uses Latin digits and the Arabic currency label by default', () => {
+    document.documentElement.lang = 'ar';
+    expect(formatPrice(45, 'EGP')).toBe('45 ج.م');
+    expect(formatPrice('1250.5', 'EGP')).toBe('1,250.50 ج.م');
+  });
+  it('puts the currency code first in English', () => {
+    document.documentElement.lang = 'en';
+    expect(formatPrice(45, 'EGP')).toBe('EGP 45');
+    document.documentElement.lang = 'ar';
+  });
+  it('treats invalid values as zero', () => {
+    expect(formatPrice('abc', 'EGP')).toBe('0 ج.م');
   });
 });

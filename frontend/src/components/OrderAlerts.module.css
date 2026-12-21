@@ -1,0 +1,14 @@
+.box { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem 1rem; margin-block: 1.25rem; padding: 1rem 1.15rem; border: 1px solid rgba(246, 165, 28, .35); border-radius: 1.1rem; background: #fff8ea; }
+.on { border-color: rgba(92, 117, 52, .35); background: var(--olive-light, #eef2e4); }
+.icon { display: grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 50%; color: var(--espresso); background: var(--saffron); }
+.on .icon { color: #fff; background: var(--olive, #5c7534); }
+.text { display: grid; flex: 1 1 14rem; gap: .2rem; min-width: 0; }
+.text strong { font-size: .92rem; font-weight: 800; }
+.text span { color: var(--muted); font-size: .78rem; line-height: 1.7; }
+.steps svg { vertical-align: -2px; }
+.link { padding: .4rem .6rem; border: 0; color: var(--muted); background: transparent; font-size: .78rem; font-weight: 700; text-decoration: underline; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px) {
+  .box > :global(.btn) { width: 100%; justify-content: center; }
+}

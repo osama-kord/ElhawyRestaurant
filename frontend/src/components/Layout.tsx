@@ -7,12 +7,15 @@ import { useSettings } from '../hooks/useApi';
 import { formatPrice, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import { Header } from './Header';
 import { Footer } from './Footer';
+import { NetworkBanner } from './NetworkBanner';
+import { TableBanner } from './TableBanner';
+import { TableService } from './TableService';
 import styles from './Layout.module.css';
 
 function Breadcrumb() {
   const { pathname } = useLocation();
   const { t } = useLanguage();
-  if (pathname === '/') return null;
+  if (pathname === '/' || pathname.startsWith('/t/')) return null;
   const names: Record<string, string> = {
     '/menu': t('menuBreadcrumb'), '/offers': t('offersBreadcrumb'), '/branches': t('branchesBreadcrumb'),
     '/about': t('aboutBreadcrumb'), '/contact': t('contactBreadcrumb'), '/cart': t('cartBreadcrumb'),
@@ -31,6 +34,8 @@ function Breadcrumb() {
 function FloatingWhatsapp() {
   const { data: settings } = useSettings();
   const { t } = useLanguage();
+  const { table } = useCart();
+  if (table) return <TableService />; // at a table the waiter is nearer than WhatsApp
   if (!isPhoneConfigured(settings.whatsapp)) return null;
   return (
     <a className={styles.whatsapp} href={whatsappUrl(settings.whatsapp, 'السلام عليكم، نفسي أطلب من مطعم الحاوي.')} target="_blank" rel="noreferrer" aria-label={t('whatsapp')}>
@@ -65,6 +70,8 @@ export function Layout() {
   return (
     <>
       <a href="#main-content" className="skipLink">{t('skipToContent')}</a>
+      <NetworkBanner />
+      <TableBanner />
       <Header />
       <Breadcrumb />
       <main id="main-content"><Outlet /></main>

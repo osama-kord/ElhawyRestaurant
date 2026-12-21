@@ -5,11 +5,16 @@ from django.utils.html import format_html
 from .models import (
     Branch,
     Category,
+    Coupon,
+    DeliveryZone,
     Order,
     OrderItem,
+    OrderStatusEvent,
     PaymentAttempt,
     PaymentEvent,
     Product,
+    ProductOption,
+    ProductOptionGroup,
     RestaurantSettings,
     WhatsAppNotification,
 )
@@ -27,6 +32,10 @@ class RestaurantSettingsAdmin(admin.ModelAdmin):
         ("التواصل", {"fields": ("phone", "whatsapp")}),
         ("الطلب والتوصيل", {
             "fields": ("delivery_fee", "minimum_order", "currency")
+        }),
+        ("مواعيد العمل", {
+            "description": "لو وقت القفل قبل وقت الفتح يبقى الوردية بتعدي نص الليل. نفس الوقت = مفتوح 24 ساعة.",
+            "fields": ("opens_at", "closes_at", "closed_days", "is_accepting_orders", "pause_message"),
         }),
     )
 
@@ -70,6 +79,49 @@ class CategoryAdmin(admin.ModelAdmin):
     actions = ["activate", "deactivate"]
 
 
+class ProductOptionGroupInline(admin.TabularInline):
+    model = ProductOptionGroup
+    extra = 0
+    fields = ("name", "min_select", "max_select", "order", "edit_options")
+    readonly_fields = ("edit_options",)
+    show_change_link = True
+
+    @admin.display(description="الاختيارات")
+    def edit_options(self, obj):
+        if not obj.pk:
+            return "احفظ أولًا ثم أضف الاختيارات"
+        return ", ".join(option.name for option in obj.options.all()) or "—"
+
+
+class ProductOptionInline(admin.TabularInline):
+    model = ProductOption
+    extra = 1
+    fields = ("name", "price_delta", "is_available", "order")
+
+
+@admin.register(ProductOptionGroup)
+class ProductOptionGroupAdmin(admin.ModelAdmin):
+    list_display = ("name", "product", "min_select", "max_select", "order")
+    list_filter = ("product__category",)
+    search_fields = ("name", "product__name")
+    autocomplete_fields = ("product",)
+    inlines = [ProductOptionInline]
+
+
+@admin.register(DeliveryZone)
+class DeliveryZoneAdmin(admin.ModelAdmin):
+    list_display = ("name", "fee", "minimum_order", "extra_minutes", "is_active", "order")
+    list_editable = ("fee", "minimum_order", "extra_minutes", "is_active", "order")
+    search_fields = ("name",)
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = ("code", "kind", "value", "min_subtotal", "starts_at", "ends_at", "max_uses", "is_active")
+    list_filter = ("kind", "is_active")
+    search_fields = ("code", "description")
+
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     list_display = (
@@ -84,6 +136,7 @@ class ProductAdmin(admin.ModelAdmin):
         "preparation_minutes", "order",
     )
     search_fields = ("name", "slug", "description", "long_description")
+    inlines = [ProductOptionGroupInline]
     prepopulated_fields = {"slug": ("name",)}
     autocomplete_fields = ("category",)
     ordering = ("category__order", "order", "name")
@@ -160,7 +213,7 @@ class BranchAdmin(admin.ModelAdmin):
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
-    fields = ("product", "product_name", "unit_price", "quantity", "line_total")
+    fields = ("product", "product_name", "options", "unit_price", "quantity", "line_total")
     autocomplete_fields = ("product",)
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
@@ -170,36 +223,49 @@ class OrderItemInline(admin.TabularInline):
         return field
 
 
+class OrderStatusEventInline(admin.TabularInline):
+    model = OrderStatusEvent
+    extra = 0
+    can_delete = False
+    fields = ("status", "created_at")
+    readonly_fields = ("status", "created_at")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
-        "order_number", "customer_name", "phone", "status", "payment_status",
+        "code", "customer_name", "phone", "status", "payment_status",
         "fulfillment_type", "total", "created_at",
     )
     list_filter = (
         "status", "payment_status", "fulfillment_type", "payment_method", "branch", "created_at"
     )
     search_fields = (
-        "order_number", "customer_name", "phone", "email", "area", "address"
+        "code", "order_number", "customer_name", "phone", "email", "area", "address"
     )
     readonly_fields = (
-        "order_number", "status", "payment_method", "payment_status", "subtotal",
-        "delivery_fee", "total", "created_at"
+        "code", "order_number", "status", "payment_method", "payment_status", "subtotal",
+        "delivery_fee", "coupon", "coupon_code", "discount", "total", "eta_minutes", "created_at", "updated_at"
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
     autocomplete_fields = ("branch",)
-    inlines = [OrderItemInline]
+    inlines = [OrderItemInline, OrderStatusEventInline]
     fieldsets = (
-        ("الطلب", {"fields": ("order_number", "status", "created_at")}),
+        ("الطلب", {"fields": (
+            "code", "order_number", "status", "eta_minutes", "created_at", "updated_at"
+        )}),
         ("العميل", {"fields": ("customer_name", "phone", "email")}),
         ("التوصيل والاستلام", {
             "fields": (
-                "fulfillment_type", "branch", "address", "area", "notes"
+                "fulfillment_type", "branch", "delivery_zone", "address", "area", "notes"
             )
         }),
         ("الدفع", {"fields": ("payment_method", "payment_status")}),
-        ("الإجماليات", {"fields": ("subtotal", "delivery_fee", "total")}),
+        ("الإجماليات", {"fields": ("subtotal", "coupon_code", "discount", "delivery_fee", "total")}),
     )
 
     def transition_selected(self, request, queryset, status):

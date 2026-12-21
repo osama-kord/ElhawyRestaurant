@@ -8,16 +8,37 @@ import { useDialog } from '../hooks/useDialog';
 import { useProducts, useSettings } from '../hooks/useApi';
 import { cx, formatOpeningHours, formatPrice, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import { Logo } from './Logo';
+import { StoreStatusBadge } from './StoreStatus';
 import { SmartImage } from './SmartImage';
 import styles from './Header.module.css';
+import { InstallCard } from './InstallCard';
 
 export function Header() {
   const { t, language, toggleLanguage } = useLanguage();
-  const { itemCount, totals } = useCart();
+  const { itemCount, totals, addSignal } = useCart();
+  // Replays the bump animation each time something is added (key change remounts the badge).
+  const [bumping, setBumping] = useState(false);
+  useEffect(() => {
+    if (!addSignal) return;
+    setBumping(true);
+    const timer = window.setTimeout(() => setBumping(false), 650);
+    return () => window.clearTimeout(timer);
+  }, [addSignal]);
   const { data: settings } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
+  // Publish the real header height so sticky bars (menu categories) sit right under it.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = headerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const update = () => document.documentElement.style.setProperty('--sticky-offset', `${element.offsetHeight}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm);
@@ -62,10 +83,10 @@ export function Header() {
   const openingHours = formatOpeningHours(settings.opening_hours);
 
   return (
-    <header className={styles.header}>
+    <header ref={headerRef} className={styles.header}>
       <div className={styles.utilityBar}>
         <div className={`container ${styles.utilityInner}`}>
-          <span className={styles.fireNote}><Flame size={14} /> {language === 'ar' ? 'النار شغالة.. والطعم أحلى' : 'The grill is on'}</span>
+          {settings.status ? <StoreStatusBadge className={styles.status} /> : <span className={styles.fireNote}><Flame size={14} /> {language === 'ar' ? 'النار شغالة.. والطعم أحلى' : 'The grill is on'}</span>}
           <div className={styles.utilityLinks}>
             {openingHours && <span><Clock3 size={14} /> {openingHours}</span>}
             {hasPhone && <a href={`tel:${settings.phone}`}><Phone size={14} /> <bdi>{settings.phone}</bdi></a>}
@@ -84,9 +105,9 @@ export function Header() {
           <div className={styles.actions}>
             <button type="button" className={styles.searchButton} onClick={openSearch} aria-label={t('searchOpen')}><Search size={20} /><span>{t('search')}</span><kbd>/</kbd></button>
             <button type="button" className={styles.languageButton} onClick={toggleLanguage} aria-label={language === 'ar' ? 'Switch to English' : 'التبديل للعربية'}><Languages size={17} /><span>{t('language')}</span></button>
-            <Link to="/cart" className={styles.cartButton} aria-label={`${t('cart')} (${itemCount})`}>
+            <Link to="/cart" className={cx(styles.cartButton, bumping && styles.bump)} aria-label={`${t('cart')} (${itemCount})`} data-testid="header-cart">
               <ShoppingBag size={21} />
-              {itemCount > 0 && <span className={styles.cartBadge}>{itemCount > 99 ? '99+' : itemCount}</span>}
+              {itemCount > 0 && <span key={addSignal} className={styles.cartBadge}>{itemCount > 99 ? '99+' : itemCount}</span>}
             </Link>
           </div>
         </div>
@@ -136,6 +157,7 @@ export function Header() {
               {openingHours && <p><Clock3 size={17} /> {openingHours}</p>}
               {hasPhone && <a href={`tel:${settings.phone}`}><Phone size={17} /> <bdi>{settings.phone}</bdi></a>}
             </div>
+            <InstallCard compact />
             <Link to="/cart" className={`btn btnPrimary ${styles.drawerCart}`} onClick={closeDrawer}><ShoppingBag size={18} />{t('viewCart')}<span>{formatPrice(totals.total, settings.currency)}</span></Link>
           </div>
         </div>

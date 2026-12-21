@@ -8,8 +8,10 @@ import { useBranches } from '../hooks/useApi';
 import { formatOpeningHours, isPhoneConfigured } from '../lib/utils';
 import { SmartImage } from '../components/SmartImage';
 import styles from './BranchesPage.module.css';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function BranchesPage() {
+  useDocumentMeta('الفروع');
   const { t, language } = useLanguage();
   const { data: branches, isLoading, isFallback } = useBranches();
   return (

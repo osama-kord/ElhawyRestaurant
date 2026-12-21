@@ -10,3 +10,10 @@
 .compact .words strong { font-size: 1.55rem; }
 .compact .words small { font-size: .48rem; }
 [dir='ltr'] .words strong { font-family: Arial, sans-serif; font-size: 1.35rem; letter-spacing: .02em; }
+/* Very small phones (320–380px): keep logo + 4 header actions on one row. */
+@media (max-width: 380px) {
+  .logo { gap: .4rem; }
+  .mark { width: 2.2rem; height: 2.5rem; }
+  .words strong { font-size: 1.4rem; }
+  .words small { font-size: .44rem; letter-spacing: .18em; }
+}

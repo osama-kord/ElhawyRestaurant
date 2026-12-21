@@ -1,0 +1,15 @@
+.page { position: relative; display: grid; min-height: 70vh; place-items: center; padding: 3rem 1.1rem; background: radial-gradient(circle at 50% 10%, rgba(246, 165, 28, .16), transparent 60%), var(--espresso); }
+.card { display: grid; justify-items: center; gap: .55rem; width: min(30rem, 100%); padding: 2rem 1.4rem; border: 1px solid rgba(246, 165, 28, .22); border-radius: var(--radius-lg); background: rgba(255, 255, 255, .04); color: var(--cream); text-align: center; }
+.icon { display: grid; width: 4.6rem; height: 4.6rem; place-items: center; border-radius: 50%; background: rgba(246, 165, 28, .12); color: var(--saffron); }
+.hello { margin: .4rem 0 0; color: rgba(250, 245, 238, .7); font-weight: 700; }
+.table { margin: 0; color: var(--saffron-light); font-size: clamp(2.2rem, 9vw, 3.2rem); line-height: 1.15; }
+.branch { margin: 0 0 .4rem; color: rgba(250, 245, 238, .72); line-height: 1.7; }
+.errorTitle { margin: .3rem 0 0; font-size: 1.6rem; }
+.steps { display: grid; gap: .5rem; width: 100%; margin: .4rem 0 1rem; padding: 0; list-style: none; counter-reset: step; text-align: start; }
+.steps li { display: flex; align-items: center; gap: .7rem; padding: .65rem .8rem; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .05); font-size: .9rem; line-height: 1.6; counter-increment: step; }
+.steps li::before { display: grid; flex: none; width: 1.8rem; height: 1.8rem; place-items: center; border-radius: 50%; background: var(--saffron); color: var(--espresso); font-weight: 800; content: counter(step); }
+.loading { display: flex; align-items: center; gap: .6rem; margin: 2rem 0; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.bellHint { display: flex; align-items: center; justify-content: center; gap: .45rem; margin: 1.1rem 0 0; color: rgba(255, 255, 255, .72); font-size: .85rem; line-height: 1.6; }
+.bellHint svg { flex: none; color: var(--saffron); }

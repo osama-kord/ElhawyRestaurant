@@ -1,0 +1,3 @@
+.picker { margin-top: .9rem; }
+.picker label { display: inline-flex; align-items: center; gap: .35rem; }
+.picker label svg { color: var(--olive); }

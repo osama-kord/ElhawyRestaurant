@@ -10,6 +10,10 @@
 .visualBadges .offerBadge { background: var(--saffron); }
 .content { padding: clamp(2rem, 4vw, 3.25rem); overflow-y: auto; }
 .category { color: var(--olive); font-size: .75rem; font-weight: 800; }
+.titleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.share { display: grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; margin-top: .3rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--espresso); background: rgba(255, 255, 255, .6); transition: background .2s, border-color .2s; }
+.share:hover { border-color: var(--saffron); background: #fff; }
+.share:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
 .content h2 { margin-block: .45rem .75rem; font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; line-height: 1.2; letter-spacing: -.04em; }
 .meta { display: flex; flex-wrap: wrap; gap: 1rem; color: var(--muted); font-size: .75rem; }
 .meta span { display: inline-flex; align-items: center; gap: .4rem; }
@@ -29,6 +33,7 @@
 .noteField p svg { margin-top: .1rem; }
 .addRow { display: flex; gap: .75rem; margin-top: 1.25rem; }
 .addRow .btn { flex: 1; }
+.addRow > :first-child:not(.btn) { flex: none; }
 .unavailable { margin-top: .75rem; color: #a23e35; font-size: .75rem; text-align: center; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(15px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -39,4 +44,40 @@
   .content { overflow: visible; padding: 1.5rem; }
   .content h2 { font-size: 2rem; }
   .description { margin-block: 1rem; }
+}
+
+/* Option groups (size, extras…) */
+.optionGroup { margin: 0 0 1.1rem; padding: 0; border: 0; }
+.optionGroup legend { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .55rem; padding: 0; }
+.optionGroup legend strong { font-size: .95rem; }
+.requiredTag, .optionalTag { padding: .22rem .55rem; border-radius: 999px; font-size: .62rem; font-weight: 800; }
+.requiredTag { color: #7a4a06; background: #ffe9c2; }
+.optionalTag { color: var(--muted); background: #f1e9df; }
+.optionList { display: grid; gap: .45rem; }
+.option { position: relative; display: flex; min-height: 3rem; align-items: center; gap: .7rem; padding: .55rem .85rem; border: 1.5px solid var(--line); border-radius: .85rem; background: #fffaf5; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.option input { position: absolute; opacity: 0; pointer-events: none; }
+.option:has(input:focus-visible) { outline: 3px solid var(--saffron); outline-offset: 2px; }
+.optionChecked { border-color: var(--olive); background: #f2f3e6; }
+.optionOff { opacity: .5; cursor: not-allowed; }
+.option:has(input:disabled):not(.optionChecked) { cursor: not-allowed; }
+.radioMark, .checkMark { display: grid; flex: 0 0 auto; width: 1.25rem; height: 1.25rem; place-items: center; border: 1.5px solid rgba(35, 21, 15, .3); color: #fff; background: #fff; }
+.radioMark { border-radius: 50%; }
+.checkMark { border-radius: .35rem; }
+.optionChecked .radioMark, .optionChecked .checkMark { border-color: var(--olive); background: var(--olive); }
+.optionName { flex: 1; font-size: .85rem; font-weight: 700; }
+.optionName small { color: var(--muted); font-weight: 500; }
+.optionPrice { color: var(--olive); font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.optionGroupError .option { border-color: rgba(178, 59, 50, .35); }
+.optionError { margin-bottom: .45rem; color: #b23b32; font-size: .75rem; font-weight: 700; }
+.addButton { justify-content: space-between; gap: .5rem; white-space: nowrap; min-width: 0; }
+.addButton span { overflow: hidden; text-overflow: ellipsis; }
+.addButton b { padding-inline-start: .75rem; border-inline-start: 1px solid rgba(30, 17, 9, .2); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  /* Keep the add button in reach while scrolling long option lists. */
+  .addRow { position: sticky; z-index: 3; bottom: 0; margin-inline: -1.5rem; margin-bottom: -1.5rem; padding: .8rem 1.5rem calc(.8rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: rgba(250, 245, 238, .97); backdrop-filter: blur(10px); }
+}
+@media (max-width: 420px) {
+  .addRow { gap: .5rem; }
+  .addButton { padding-inline: .9rem; font-size: .92rem; }
+  .addButton b { padding-inline-start: .55rem; }
 }

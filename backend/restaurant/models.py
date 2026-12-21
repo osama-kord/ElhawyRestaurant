@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import secrets
 import uuid
+from datetime import time
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import (
     FileExtensionValidator,
@@ -23,6 +26,7 @@ from .validators import (
     validate_opening_hours,
     validate_phone,
     validate_tags,
+    validate_weekdays,
 )
 
 
@@ -60,6 +64,18 @@ class RestaurantSettings(models.Model):
         validators=[MinValueValidator(Decimal("0.01"))],
     )
     currency = models.CharField(max_length=3, default="EGP")
+    # Structured hours drive the live "open now" badge and order acceptance.
+    # A closing time at or before the opening time means the shift ends after midnight.
+    opens_at = models.TimeField(default=time(12, 0))
+    closes_at = models.TimeField(default=time(2, 0))
+    closed_days = models.JSONField(
+        default=list, blank=True, validators=[validate_weekdays],
+        help_text="أيام الإغلاق: 0=الاثنين … 6=الأحد.",
+    )
+    is_accepting_orders = models.BooleanField(
+        default=True, help_text="أوقف استقبال الطلبات مؤقتًا (زحمة أو عطل) بدون تعديل المواعيد."
+    )
+    pause_message = models.CharField(max_length=160, blank=True)
 
     class Meta:
         verbose_name = "إعدادات المطعم"
@@ -232,10 +248,246 @@ class Branch(OrderedModel):
         super().save(*args, **kwargs)
 
 
+class ProductOptionGroup(models.Model):
+    """A choice the customer makes for a dish, e.g. size (pick 1) or extras (pick up to 3)."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="option_groups")
+    name = models.CharField(max_length=80, validators=[validate_non_blank])
+    min_select = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(10)], help_text="0 = اختياري، 1 = إجباري."
+    )
+    max_select = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(10)]
+    )
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "مجموعة اختيارات"
+        verbose_name_plural = "مجموعات الاختيارات"
+        ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(max_select__gte=models.F("min_select")) & models.Q(max_select__gte=1),
+                name="option_group_select_range_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.product.name} — {self.name}"
+
+    def clean(self) -> None:
+        super().clean()
+        if self.max_select < self.min_select:
+            raise ValidationError({"max_select": "الحد الأقصى يجب ألا يقل عن الحد الأدنى."})
+
+
+class ProductOption(models.Model):
+    group = models.ForeignKey(ProductOptionGroup, on_delete=models.CASCADE, related_name="options")
+    name = models.CharField(max_length=80, validators=[validate_non_blank])
+    price_delta = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="المبلغ المضاف على سعر الصنف.",
+    )
+    is_available = models.BooleanField(default=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "اختيار"
+        verbose_name_plural = "الاختيارات"
+        ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price_delta__gte=0), name="product_option_price_nonnegative"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.price_delta = quantize_money(self.price_delta)
+        super().save(*args, **kwargs)
+
+
+class DeliveryZone(models.Model):
+    """Areas the restaurant delivers to, each with its own fee and travel time."""
+
+    name = models.CharField(max_length=100, validators=[validate_non_blank])
+    fee = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))]
+    )
+    minimum_order = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="اتركه فارغًا لاستخدام الحد الأدنى العام.",
+    )
+    extra_minutes = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(180)],
+        help_text="دقائق إضافية فوق وقت التوصيل العام لهذه المنطقة.",
+    )
+    is_active = models.BooleanField(default=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "منطقة توصيل"
+        verbose_name_plural = "مناطق التوصيل"
+        ordering = ["order", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["name"], name="delivery_zone_name_unique"),
+            models.CheckConstraint(condition=models.Q(fee__gte=0), name="delivery_zone_fee_nonnegative"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.fee = quantize_money(self.fee)
+        if self.minimum_order is not None:
+            self.minimum_order = quantize_money(self.minimum_order)
+        super().save(*args, **kwargs)
+
+
+class Coupon(models.Model):
+    """Promo code: a percentage or fixed amount off the items (never off delivery)."""
+
+    KIND_CHOICES = (("percent", "نسبة مئوية"), ("fixed", "مبلغ ثابت"))
+
+    code = models.CharField(
+        max_length=32, unique=True, validators=[validate_non_blank],
+        help_text="حروف إنجليزي وأرقام، مثال HAWY10. بيتحفظ كابيتال.",
+    )
+    description = models.CharField(max_length=120, blank=True)
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES, default="percent")
+    value = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="النسبة (1-100) أو المبلغ بالجنيه.",
+    )
+    max_discount = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="أقصى خصم للكوبونات بالنسبة. فاضي = من غير حد.",
+    )
+    min_subtotal = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    starts_at = models.DateTimeField(blank=True, null=True)
+    ends_at = models.DateTimeField(blank=True, null=True)
+    max_uses = models.PositiveIntegerField(
+        blank=True, null=True, help_text="عدد مرات الاستخدام الكلي. فاضي = مفتوح."
+    )
+    max_uses_per_phone = models.PositiveIntegerField(
+        blank=True, null=True, default=1, help_text="لكل رقم موبايل. فاضي = مفتوح."
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "كوبون خصم"
+        verbose_name_plural = "كوبونات الخصم"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["percent", "fixed"]), name="coupon_valid_kind"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(kind="percent") | models.Q(value__lte=100),
+                name="coupon_percent_max_100",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ends_at__isnull=True) | models.Q(starts_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="coupon_valid_window",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.code
+
+    def clean(self) -> None:
+        super().clean()
+        if self.kind == "percent" and self.value is not None and self.value > 100:
+            raise ValidationError({"value": "النسبة لازم تكون من 1 لـ 100."})
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "تاريخ النهاية لازم يكون بعد البداية."})
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+
+def new_table_token() -> str:
+    return secrets.token_urlsafe(9)
+
+
+class DiningTable(models.Model):
+    """A table in a branch. Its QR code opens the menu and orders straight to it."""
+
+    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name="tables")
+    label = models.CharField(max_length=30, validators=[validate_non_blank])
+    # The secret in the QR link; rotating it retires printed codes that walked off.
+    token = models.CharField(max_length=32, unique=True, default=new_table_token, editable=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "ترابيزة"
+        verbose_name_plural = "الترابيزات"
+        ordering = ["branch__order", "branch_id", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["branch", "label"], name="table_unique_label_per_branch"),
+        ]
+
+    def __str__(self) -> str:
+        return f"ترابيزة {self.label} - {self.branch.name}"
+
+    def save(self, *args, **kwargs):
+        self.label = self.label.strip()
+        super().save(*args, **kwargs)
+
+
+class TableCall(models.Model):
+    """A customer at a table pressing "call the waiter" or "bring the bill"."""
+
+    KIND_CHOICES = (("waiter", "نداء الجرسون"), ("bill", "طلب الحساب"))
+    PAYMENT_CHOICES = (("", "—"), ("cash", "كاش"), ("card", "كارت"))
+    STATUS_CHOICES = (
+        ("open", "مستني"),
+        ("seen", "حد جاي"),
+        ("done", "خلص"),
+        ("cancelled", "اتلغى"),
+    )
+    ACTIVE = ("open", "seen")
+
+    table = models.ForeignKey(DiningTable, on_delete=models.CASCADE, related_name="calls")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    payment = models.CharField(max_length=10, choices=PAYMENT_CHOICES, blank=True, default="")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="open", db_index=True)
+    # What the table has ordered since its last bill, worked out when the bill was asked for.
+    bill_total = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    bill_orders = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "نداء ترابيزة"
+        verbose_name_plural = "نداءات الترابيزات"
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} - ترابيزة {self.table.label}"
+
+
 class Order(models.Model):
     FULFILLMENT_CHOICES = (
         ("delivery", "توصيل"),
         ("pickup", "استلام من الفرع"),
+        ("dine_in", "في المطعم"),
     )
     PAYMENT_CHOICES = (
         ("cash", "نقدًا"),
@@ -261,10 +513,17 @@ class Order(models.Model):
     order_number = models.UUIDField(
         default=uuid.uuid4, unique=True, editable=False
     )
+    # Short reference customers can read out on the phone; the UUID stays the secret link.
+    code = models.CharField(max_length=8, unique=True, editable=False)
+    # Client-generated key that makes retrying POST /orders/ safe on flaky mobile networks.
+    idempotency_key = models.CharField(
+        max_length=64, unique=True, blank=True, null=True, editable=False
+    )
     customer_name = models.CharField(
         max_length=80, validators=[ARABIC_NAME, validate_non_blank]
     )
-    phone = models.CharField(max_length=20, validators=[validate_phone])
+    # Optional only for orders placed from a table.
+    phone = models.CharField(max_length=20, blank=True, validators=[validate_phone])
     email = models.EmailField(blank=True)
     address = models.CharField(max_length=250, blank=True)
     area = models.CharField(max_length=100, blank=True)
@@ -273,6 +532,19 @@ class Order(models.Model):
         Branch, on_delete=models.SET_NULL, blank=True, null=True,
         related_name="orders",
     )
+    delivery_zone = models.ForeignKey(
+        DeliveryZone, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="orders",
+    )
+    table = models.ForeignKey(
+        DiningTable, on_delete=models.SET_NULL, blank=True, null=True, related_name="orders"
+    )
+    # Kept so old orders still say which table after the table is renamed or deleted.
+    table_label = models.CharField(max_length=30, blank=True)
+    coupon = models.ForeignKey(
+        Coupon, on_delete=models.SET_NULL, blank=True, null=True, related_name="orders"
+    )
+    coupon_code = models.CharField(max_length=32, blank=True)
     fulfillment_type = models.CharField(
         max_length=12, choices=FULFILLMENT_CHOICES, default="delivery"
     )
@@ -291,6 +563,10 @@ class Order(models.Model):
         max_digits=10, decimal_places=2, default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
     )
+    discount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
     total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
@@ -298,7 +574,13 @@ class Order(models.Model):
     status = models.CharField(
         max_length=16, choices=STATUS_CHOICES, default="pending", db_index=True
     )
+    eta_minutes = models.PositiveSmallIntegerField(
+        default=0, help_text="الوقت المتوقع للتجهيز (وللتوصيل إن وجد) بالدقائق."
+    )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    # Set when the kitchen taps "ready"; the order leaves the kitchen screen.
+    kitchen_ready_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         verbose_name = "طلب"
@@ -315,7 +597,11 @@ class Order(models.Model):
                 condition=models.Q(total__gte=0), name="order_total_nonnegative"
             ),
             models.CheckConstraint(
-                condition=models.Q(fulfillment_type__in=["delivery", "pickup"]),
+                condition=models.Q(discount__gte=0) & models.Q(discount__lte=models.F("subtotal")),
+                name="order_discount_within_subtotal",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fulfillment_type__in=["delivery", "pickup", "dine_in"]),
                 name="order_valid_fulfillment",
             ),
             models.CheckConstraint(
@@ -341,7 +627,15 @@ class Order(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.order_number} - {self.customer_name}"
+        return f"#{self.code} - {self.customer_name}"
+
+    @staticmethod
+    def generate_code() -> str:
+        for _ in range(20):
+            code = f"{secrets.randbelow(900000) + 100000}"
+            if not Order.objects.filter(code=code).exists():
+                return code
+        raise RuntimeError("Could not generate a unique order code.")
 
     def clean(self) -> None:
         super().clean()
@@ -352,15 +646,41 @@ class Order(models.Model):
                 raise ValidationError({"area": "المنطقة مطلوبة لخدمة التوصيل."})
         elif self.fulfillment_type == "pickup" and self.branch_id is None:
             raise ValidationError({"branch": "اختر فرعًا لاستلام الطلب."})
-        if self.total != self.subtotal + self.delivery_fee:
-            raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي قيمة الأصناف ورسوم التوصيل."})
+        elif self.fulfillment_type == "dine_in" and self.branch_id is None:
+            raise ValidationError({"branch": "طلبات الترابيزات لازم تكون على فرع."})
+        if self.fulfillment_type != "dine_in" and not self.phone.strip():
+            raise ValidationError({"phone": "رقم الهاتف مطلوب."})
+        if self.total != self.subtotal - self.discount + self.delivery_fee:
+            raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي الأصناف ناقص الخصم زائد التوصيل."})
 
     def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = self.generate_code()
         self.phone = normalize_phone(self.phone)
         self.subtotal = quantize_money(self.subtotal)
         self.delivery_fee = quantize_money(self.delivery_fee)
+        self.discount = quantize_money(self.discount)
         self.total = quantize_money(self.total)
         super().save(*args, **kwargs)
+
+
+class OrderStatusEvent(models.Model):
+    """Append-only timeline of status changes, shown to customers while tracking."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_events")
+    status = models.CharField(max_length=16, choices=Order.STATUS_CHOICES)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "تغيير حالة"
+        verbose_name_plural = "سجل حالات الطلب"
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["order", "created_at"], name="order_status_event_idx")
+        ]
+
+    def __str__(self) -> str:
+        return f"#{self.order.code} → {self.status}"
 
 
 class OrderItem(models.Model):
@@ -377,6 +697,9 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(100)]
     )
+    # Snapshot of chosen options: [{"group": "الحجم", "name": "نص كيلو", "price_delta": "120.00"}].
+    # unit_price already includes the option deltas.
+    options = models.JSONField(default=list, blank=True)
     line_total = models.DecimalField(
         max_digits=12, decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
@@ -508,3 +831,94 @@ class WhatsAppNotification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.order.order_number} - {self.audience} - {self.status}"
+
+
+class PushSubscription(models.Model):
+    """A browser that asked for notifications: a customer about one order, or a staff device."""
+
+    AUDIENCE_CHOICES = (("customer", "عميل"), ("staff", "الإدارة"))
+
+    audience = models.CharField(max_length=10, choices=AUDIENCE_CHOICES)
+    order = models.ForeignKey(
+        Order, on_delete=models.CASCADE, blank=True, null=True, related_name="push_subscriptions"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, blank=True, null=True,
+        related_name="push_subscriptions",
+    )
+    endpoint = models.URLField(max_length=600)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    user_agent = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_sent_at = models.DateTimeField(blank=True, null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "اشتراك إشعارات"
+        verbose_name_plural = "اشتراكات الإشعارات"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["endpoint", "order"], condition=models.Q(audience="customer"),
+                name="push_customer_endpoint_order_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["endpoint"], condition=models.Q(audience="staff"),
+                name="push_staff_endpoint_unique",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(audience="customer", order__isnull=False)
+                    | models.Q(audience="staff", user__isnull=False)
+                ),
+                name="push_audience_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_audience_display()} — {self.endpoint[:40]}…"
+
+
+class ActivityLog(models.Model):
+    """Who did what in the dashboard: order status changes, menu and price edits, settings,
+    coupons, staff accounts and sign-ins. Rows are only ever added, never edited."""
+
+    TARGET_CHOICES = (
+        ("order", "طلب"),
+        ("product", "صنف"),
+        ("category", "قسم"),
+        ("settings", "الإعدادات"),
+        ("coupon", "كوبون"),
+        ("zone", "منطقة توصيل"),
+        ("branch", "فرع"),
+        ("staff", "موظف"),
+        ("auth", "دخول"),
+        ("report", "تقرير"),
+        ("table", "ترابيزة"),
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="activity",
+    )
+    # Kept as text so the history still reads right if the account is renamed or removed.
+    actor_name = models.CharField(max_length=150, blank=True)
+    action = models.CharField(max_length=40, db_index=True)
+    target_type = models.CharField(max_length=12, choices=TARGET_CHOICES)
+    target_id = models.CharField(max_length=64, blank=True)
+    target_label = models.CharField(max_length=200, blank=True)
+    summary = models.CharField(max_length=400)
+    changes = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "حركة"
+        verbose_name_plural = "سجل الحركات"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["target_type", "target_id"], name="activity_target_idx"),
+            models.Index(fields=["actor", "-created_at"], name="activity_actor_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.actor_name or '—'}: {self.summary}"

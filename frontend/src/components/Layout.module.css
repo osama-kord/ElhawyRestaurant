@@ -16,3 +16,5 @@
   .mobileCartCount { display: grid; min-width: 1.55rem; height: 1.55rem; place-items: center; border-radius: 50%; color: var(--cream); background: var(--espresso); font-family: Arial, sans-serif; font-size: .68rem; }
 }
 @media (max-width: 700px) { body { padding-bottom: 0; } }
+/* Keep the footer reachable above the fixed cart bar. */
+@media (max-width: 700px) { :global(body):has(.mobileCartBar) { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); } }

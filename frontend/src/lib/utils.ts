@@ -1,28 +1,79 @@
-import type { CartItem, FulfillmentType, OpeningHours, Settings } from '../types';
+import type { AppliedCoupon, CartItem, DeliveryZone, FulfillmentType, OpeningHours, Product, ProductOptionGroup, Settings, StoreStatus } from '../types';
 
-export const formatPrice = (value: number | string | null | undefined, currency = 'ج.م') => {
+const CURRENCY_LABELS: Record<string, { ar: string; en: string }> = {
+  EGP: { ar: 'ج.م', en: 'EGP' },
+  'ج.م': { ar: 'ج.م', en: 'EGP' },
+};
+
+/** Prices always use Latin digits (like phone numbers) and a localized currency label. */
+export const formatPrice = (value: number | string | null | undefined, currency = 'EGP') => {
   const amount = Number(value ?? 0);
   const safeAmount = Number.isFinite(amount) ? amount : 0;
-  try {
-    return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(safeAmount)} ${currency}`;
-  } catch {
-    return `${safeAmount.toFixed(2)} ${currency}`;
+  const language = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar';
+  const label = CURRENCY_LABELS[currency]?.[language] ?? currency;
+  const digits = Number.isInteger(safeAmount) ? 0 : 2;
+  const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(safeAmount);
+  return language === 'en' ? `${label} ${number}` : `${number} ${label}`;
+};
+
+export const cartLineKey = (productId: number, optionIds: number[] = []) =>
+  optionIds.length ? `${productId}:${[...optionIds].sort((a, b) => a - b).join('-')}` : String(productId);
+
+export const optionsTotal = (options: Array<{ price_delta: number | string }> = []) =>
+  options.reduce((sum, option) => sum + Number(option.price_delta || 0), 0);
+
+/** Price of one unit of a cart line: dish price plus the chosen options. */
+export const unitPrice = (item: Pick<CartItem, 'product' | 'options'>) =>
+  Number(item.product.price || 0) + optionsTotal(item.options);
+
+/** A line is orderable only if the dish and every chosen option are still available. */
+export const isLineAvailable = (item: Pick<CartItem, 'product' | 'options'>) => {
+  if (!item.product.is_available) return false;
+  const groups = item.product.option_groups || [];
+  return (item.options || []).every((selected) => groups.some((group) => group.options.some((option) => option.id === selected.id && option.is_available)));
+};
+
+/** Arabic/English message per group that breaks its min/max rule, keyed by group id. */
+export const optionSelectionErrors = (groups: ProductOptionGroup[] = [], selectedIds: number[], language: 'ar' | 'en' = 'ar') => {
+  const errors: Record<number, string> = {};
+  for (const group of groups) {
+    const count = group.options.filter((option) => selectedIds.includes(option.id)).length;
+    if (count < group.min_select) errors[group.id] = language === 'ar' ? `اختر ${group.name}` : `Choose ${group.name}`;
+    else if (count > group.max_select) errors[group.id] = language === 'ar' ? `اختر ${group.max_select} بحد أقصى` : `Pick up to ${group.max_select}`;
   }
+  return errors;
+};
+
+/** Mirrors the server: percent (capped) or fixed, off the items only, never below zero. */
+export const couponDiscount = (coupon: Pick<AppliedCoupon, 'kind' | 'value' | 'max_discount'>, subtotal: number) => {
+  let discount = coupon.kind === 'percent' ? Math.round(subtotal * Number(coupon.value)) / 100 : Number(coupon.value);
+  if (coupon.kind === 'percent' && coupon.max_discount != null) discount = Math.min(discount, Number(coupon.max_discount));
+  return Math.max(0, Math.min(discount, subtotal));
 };
 
 export const calculateCartTotals = (
   items: CartItem[],
   settings: Pick<Settings, 'delivery_fee' | 'minimum_order'>,
   fulfillmentType: FulfillmentType,
+  zone?: Pick<DeliveryZone, 'fee' | 'minimum_order'> | null,
+  coupon?: AppliedCoupon | null,
 ) => {
-  const subtotal = items.reduce((sum, item) => sum + Number(item.product.price || 0) * item.quantity, 0);
-  const deliveryFee = fulfillmentType === 'delivery' && items.length > 0 ? Number(settings.delivery_fee || 0) : 0;
-  const minimumOrder = Number(settings.minimum_order || 0);
+  const subtotal = items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
+  const isDelivery = fulfillmentType === 'delivery';
+  const baseFee = zone ? Number(zone.fee || 0) : Number(settings.delivery_fee || 0);
+  const deliveryFee = isDelivery && items.length > 0 ? baseFee : 0;
+  // Ordering from a table has no minimum: the minimum exists to make delivery worth the trip.
+  const minimumOrder = fulfillmentType === 'dine_in' ? 0 : Number((isDelivery && zone?.minimum_order) || settings.minimum_order || 0);
   const remainingForMinimum = Math.max(0, minimumOrder - subtotal);
+  const couponShortfall = coupon ? Math.max(0, Number(coupon.min_subtotal) - subtotal) : 0;
+  const discount = coupon && !couponShortfall ? couponDiscount(coupon, subtotal) : 0;
   return {
     subtotal,
     deliveryFee,
-    total: subtotal + deliveryFee,
+    discount,
+    /** How much more the items must cost before the applied code counts again. */
+    couponShortfall,
+    total: Math.round((subtotal - discount + deliveryFee) * 100) / 100,
     minimumOrder,
     remainingForMinimum,
     meetsMinimum: subtotal >= minimumOrder,
@@ -91,3 +142,57 @@ export const sortProducts = <T extends { order: number; price: number | string; 
 };
 
 export const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+/** "14:30" / ISO datetime → "2:30 م" (ar) or "2:30 PM" (en), read in the restaurant's own clock. */
+export const formatClock = (value: string, language: 'ar' | 'en' = 'ar') => {
+  const match = /(\d{2}):(\d{2})/.exec(value.includes('T') ? value.split('T')[1] : value);
+  if (!match) return value;
+  const hours = Number(match[1]);
+  const suffix = language === 'ar' ? (hours < 12 ? 'ص' : 'م') : (hours < 12 ? 'AM' : 'PM');
+  return `${hours % 12 || 12}:${match[2]} ${suffix}`;
+};
+
+/** One short line for the open/closed badge, e.g. "مفتوح دلوقتي · بيقفل 2:00 ص". */
+export const describeStoreStatus = (status: StoreStatus, language: 'ar' | 'en' = 'ar', now: Date = new Date()) => {
+  const ar = language === 'ar';
+  if (status.accepting_orders) {
+    const head = ar ? 'مفتوح دلوقتي' : 'Open now';
+    return status.closes_at ? `${head} · ${ar ? 'بيقفل' : 'closes'} ${formatClock(status.closes_at, language)}` : head;
+  }
+  if (status.is_open) return ar ? 'الطلبات متوقفة مؤقتًا' : 'Orders paused';
+  const head = ar ? 'مقفول دلوقتي' : 'Closed now';
+  if (!status.next_open_at) return head;
+  // Compare calendar days in the restaurant's offset, not the browser's.
+  const offset = /([+-]\d{2}):?(\d{2})$/.exec(status.next_open_at);
+  const offsetMinutes = offset ? (offset[1].startsWith('-') ? -1 : 1) * (Math.abs(Number(offset[1])) * 60 + Number(offset[2])) : 0;
+  const localToday = new Date(now.getTime() + offsetMinutes * 60_000).toISOString().slice(0, 10);
+  const openDay = status.next_open_at.slice(0, 10);
+  const tomorrow = new Date(Date.parse(`${localToday}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const day = openDay === localToday ? '' : openDay === tomorrow ? (ar ? ' بكرة' : ' tomorrow') : ` ${new Date(`${openDay}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
+  return `${head} · ${ar ? 'بيفتح' : 'opens'}${day} ${formatClock(status.next_open_at, language)}`;
+};
+
+/** Categories that complete a meal; suggested in the cart when missing from it. */
+const ADD_ON_SLUGS = ['drinks', 'sides', 'desserts', 'salads'];
+
+/**
+ * Up to `limit` quick-add suggestions for the cart: available dishes from add-on categories
+ * (drinks, sides…) the cart has nothing from, popular and cheaper first. Dishes that need a
+ * required choice are skipped because they cannot be added in one tap.
+ */
+export const cartSuggestions = (products: Product[], cartItems: Pick<CartItem, 'product'>[], limit = 3) => {
+  const inCart = new Set(cartItems.map((item) => item.product.id));
+  const coveredCategories = new Set(cartItems.map((item) => item.product.category));
+  return products
+    .filter((product) => product.is_available && product.id > 0 && !inCart.has(product.id))
+    .filter((product) => ADD_ON_SLUGS.includes(product.category_slug || '') && !coveredCategories.has(product.category))
+    .filter((product) => !(product.option_groups || []).some((group) => group.min_select > 0))
+    .sort((a, b) => Number(b.is_popular) - Number(a.is_popular) || Number(a.price) - Number(b.price))
+    // One suggestion per category first, so we offer a drink AND a side rather than two drinks.
+    .reduce<Product[]>((picked, product, _index, all) => {
+      if (picked.length >= limit) return picked;
+      if (!picked.some((p) => p.category === product.category)) picked.push(product);
+      return picked;
+    }, [])
+    .slice(0, limit);
+};

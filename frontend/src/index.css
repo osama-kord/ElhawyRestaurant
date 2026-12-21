@@ -171,3 +171,18 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Phones: inner-page banners stay short so content (cart, checkout) starts above the fold. */
+@media (max-width: 700px) {
+  .pageHero { padding-block: 1.6rem 1.8rem; }
+  .pageHero h1 { font-size: clamp(1.75rem, 8vw, 2.2rem); }
+  .pageHero p { margin-top: .5rem; font-size: .88rem; line-height: 1.7; }
+  .pageHero .eyebrow { margin-bottom: .45rem; font-size: .7rem; }
+  .pageBody { padding-block: 1.75rem 3rem; }
+}
+
+/* Banner text lines up with the page container (logo, breadcrumb) instead of centring. */
+.pageHeroContent.container { max-width: none; }
+.pageHeroContent > * { max-width: 48rem; }
+@media (min-width: 701px) { .pageHero { padding-block: clamp(2.75rem, 4.5vw, 4rem); } }
+@media (min-width: 701px) { .pageHero h1 { font-size: clamp(2.3rem, 4vw, 3.6rem); } }

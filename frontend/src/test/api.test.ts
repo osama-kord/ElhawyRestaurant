@@ -27,7 +27,7 @@ describe('typed API client', () => {
   it('posts only supported order fields', async () => {
     const payload = {
       customer_name: 'ضيف الحاوي', phone: '01000000000', email: '', address: 'القاهرة', area: 'مدينة نصر', notes: '',
-      branch: 1, fulfillment_type: 'delivery' as const, payment_method: 'cash' as const, items: [{ product_id: 12, quantity: 2 }],
+      branch: 1, fulfillment_type: 'delivery' as const, payment_method: 'cash' as const, delivery_zone: 3, items: [{ product_id: 12, quantity: 2, option_ids: [4] }],
     };
     const fetchMock = vi.fn().mockResolvedValue(json({ order_number: 'EH-100', status: 'pending', total: 300, items: [] }, 201));
     vi.stubGlobal('fetch', fetchMock);

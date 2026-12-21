@@ -28,3 +28,4 @@
 .footer { margin-top: .85rem; }
 .taxNote { margin-top: .8rem; color: #a08f80; font-size: .62rem; text-align: center; }
 @media (max-width: 520px) { .summary { padding: 1.2rem; } }
+.discount dt, .discount dd { color: var(--olive) !important; font-weight: 800; }
