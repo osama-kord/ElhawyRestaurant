@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from ..models import Order, RestaurantSettings, WhatsAppNotification
 from ..validators import normalize_phone
+from .demo import is_demo_order
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ def _queue(
 def enqueue_order_notifications(
     order: Order, event: str, status_label: str | None = None
 ) -> list[WhatsAppNotification]:
-    if not is_configured():
+    if not is_configured() or is_demo_order(order):
         return []
 
     currency = RestaurantSettings.get_solo().currency

@@ -43,9 +43,9 @@ PRODUCTS = [
 ]
 
 BRANCHES = [
-    {"name": "الحاوي مدينة نصر", "slug": "nasr-city", "address": "شارع عباس العقاد، مدينة نصر، القاهرة — بيانات تجريبية", "phone": "01000000000", "latitude": "30.056100", "longitude": "31.330000", "order": 1},
-    {"name": "الحاوي سموحة", "slug": "smouha", "address": "شارع فوزي معاذ، سموحة، الإسكندرية — بيانات تجريبية", "phone": "01000000000", "latitude": "31.215600", "longitude": "29.945700", "order": 2},
-    {"name": "الحاوي الشيخ زايد", "slug": "sheikh-zayed", "address": "الحي الأول، الشيخ زايد، الجيزة — بيانات تجريبية", "phone": "01000000000", "latitude": "30.044400", "longitude": "31.001000", "order": 3},
+    {"name": "الحاوي مدينة نصر", "slug": "nasr-city", "address": "شارع عباس العقاد، مدينة نصر، القاهرة", "phone": "01000000000", "latitude": "30.056100", "longitude": "31.330000", "order": 1},
+    {"name": "الحاوي سموحة", "slug": "smouha", "address": "شارع فوزي معاذ، سموحة، الإسكندرية", "phone": "01000000000", "latitude": "31.215600", "longitude": "29.945700", "order": 2},
+    {"name": "الحاوي الشيخ زايد", "slug": "sheikh-zayed", "address": "الحي الأول، الشيخ زايد، الجيزة", "phone": "01000000000", "latitude": "30.044400", "longitude": "31.001000", "order": 3},
 ]
 
 
@@ -100,11 +100,10 @@ class Command(BaseCommand):
                 "tagline": "نكهة النار وضيافة البيت",
                 "phone": "01000000000",
                 "whatsapp": "01000000000",
-                "address": "القاهرة، مصر — عنوان وبيانات تواصل تجريبية",
+                "address": "شارع عباس العقاد، مدينة نصر، القاهرة",
                 "opening_hours": {
                     "daily": "12:00 م – 2:00 ص",
                     "friday": "12:00 م – 3:00 ص",
-                    "note": "مواعيد تجريبية",
                 },
                 "delivery_fee": Decimal("35.00"),
                 "minimum_order": Decimal("150.00"),
@@ -154,7 +153,6 @@ class Command(BaseCommand):
                 ),
                 "opening_hours": {
                     "daily": "12:00 م – 2:00 ص",
-                    "note": "مواعيد وبيانات تجريبية",
                 },
                 "image": f"branches/{data['slug']}.webp",
                 "is_active": True,
