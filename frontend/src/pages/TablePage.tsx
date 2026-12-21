@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, LoaderCircle, QrCode, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, QrCode, UtensilsCrossed, BellRing } from 'lucide-react';
 import { api } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -39,6 +39,7 @@ export function TablePage() {
               <li>{ar ? 'الطلب يدخل المطبخ على طول ويوصلك على الترابيزة' : 'It goes straight to the kitchen and comes to your table'}</li>
             </ol>
             <Link to="/menu" className="btn btnPrimary btnLg"><ArrowLeft size={18} />{ar ? 'افتح المنيو واطلب' : 'Open the menu'}</Link>
+            <p className={styles.bellHint}><BellRing size={16} aria-hidden="true" />{ar ? 'محتاج الجرسون أو الحساب؟ دوس على الجرس اللي في جنب الشاشة.' : 'Need the waiter or the bill? Tap the bell at the side of the screen.'}</p>
           </>
         )}
         {query.isError && (

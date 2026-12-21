@@ -11,3 +11,5 @@
 .loading { display: flex; align-items: center; gap: .6rem; margin: 2rem 0; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.bellHint { display: flex; align-items: center; justify-content: center; gap: .45rem; margin: 1.1rem 0 0; color: rgba(255, 255, 255, .72); font-size: .85rem; line-height: 1.6; }
+.bellHint svg { flex: none; color: var(--saffron); }

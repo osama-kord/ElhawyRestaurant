@@ -24,6 +24,10 @@ import type {
   KitchenBoard,
   KitchenTicket,
   ManageTable,
+  StaffTableCall,
+  TableCallKind,
+  TableCallPayment,
+  TableCallState,
   TableInfo,
   DailySummary,
   StaffInput,
@@ -267,6 +271,14 @@ export const api = {
   manageUpdateStaff: (id: number, input: StaffInput) =>
     request<StaffMember>(`/manage/staff/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
   table: (token: string) => request<TableInfo>(`/tables/${encodeURIComponent(token)}/`),
+  tableCalls: (token: string) => request<TableCallState>(`/tables/${encodeURIComponent(token)}/calls/`),
+  tableCall: (token: string, kind: TableCallKind, payment: TableCallPayment = '') =>
+    request<TableCallState>(`/tables/${encodeURIComponent(token)}/calls/`, { method: 'POST', body: JSON.stringify({ kind, payment }) }),
+  cancelTableCall: (token: string, id: number) =>
+    request<void>(`/tables/${encodeURIComponent(token)}/calls/${id}/`, { method: 'DELETE' }),
+  manageTableCalls: () => request<StaffTableCall[]>('/manage/table-calls/'),
+  manageTableCallAction: (id: number, action: 'seen' | 'done') =>
+    request<StaffTableCall>(`/manage/table-calls/${id}/`, { method: 'POST', body: JSON.stringify({ action }) }),
   manageTables: (branch?: number) => request<ManageTable[]>(`/manage/tables/${branch ? `?branch=${branch}` : ''}`),
   manageCreateTable: (table: { branch: number; label: string }) =>
     request<ManageTable>('/manage/tables/', { method: 'POST', body: JSON.stringify(table) }),

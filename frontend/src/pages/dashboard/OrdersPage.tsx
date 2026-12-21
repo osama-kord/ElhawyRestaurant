@@ -10,6 +10,7 @@ import { formatPrice, whatsappUrl } from '../../lib/utils';
 import { Switch } from './Switch';
 import { KitchenTicket } from './KitchenTicket';
 import { playChime } from '../../lib/chime';
+import { TableCallsPanel } from './TableCallsPanel';
 import styles from './Dashboard.module.css';
 import { StaffAlertsToggle } from './StaffAlertsToggle';
 
@@ -213,6 +214,7 @@ export function DashboardOrdersPage() {
   return (
     <section>
       <AcceptingOrdersToggle />
+      <TableCallsPanel />
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>الطلبات</h1>

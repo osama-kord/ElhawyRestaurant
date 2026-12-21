@@ -1,9 +1,14 @@
 """Ordering from a table's QR code, and managing tables from the dashboard."""
+from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
+
+from django.utils import timezone
 
 from rest_framework import status
 
-from restaurant.models import ActivityLog, Branch, Coupon, DiningTable, Order
+from restaurant.models import ActivityLog, Branch, Coupon, DiningTable, Order, TableCall
+from restaurant.services import table_calls
 from restaurant.services.orders import transition_order_status
 from restaurant.tests.test_kitchen import KitchenBase
 from restaurant.tests.test_roles_menu import login
@@ -153,3 +158,82 @@ class TableManagementTests(TableBase):
         response = self.client.get(f"/t/{self.table.token}")
         self.assertEqual(response.status_code, 200)
         self.assertIn("noindex", response["X-Robots-Tag"])
+
+
+class TableCallTests(TableBase):
+    def calls_url(self, table=None):
+        return f"/api/tables/{(table or self.table).token}/calls/"
+
+    def press(self, kind, **extra):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.calls_url(), {"kind": kind, **extra}, format="json")
+
+    def test_calling_the_waiter_reaches_the_cashier_once(self):
+        with mock.patch.object(table_calls.push, "is_configured", return_value=True), \
+                mock.patch.object(table_calls.push, "staff_subscriptions", return_value=["phone"]), \
+                mock.patch.object(table_calls.push, "send", return_value=True) as send:
+            first = self.press("waiter")
+            again = self.press("waiter")  # impatient second tap
+        self.assertEqual((first.status_code, again.status_code), (201, 200))
+        self.assertEqual(TableCall.objects.count(), 1)
+        self.assertEqual(send.call_count, 1)
+        self.assertEqual(send.call_args.args[1]["title"], "ترابيزة 5 بتنادي الجرسون 🙋")
+        self.assertEqual([c["status"] for c in first.data["calls"]], ["open"])
+        listed = login(self.cashier).get("/api/manage/table-calls/").data
+        self.assertEqual((listed[0]["table_label"], listed[0]["branch_name"], listed[0]["kind"]), ("5", self.branch.name, "waiter"))
+
+    def test_bill_adds_up_the_table_since_its_last_bill(self):
+        self.dine_in()
+        self.dine_in()
+        cancelled = Order.objects.get(order_number=self.dine_in().data["order_number"])
+        transition_order_status(cancelled, "cancelled")
+        other = DiningTable.objects.create(branch=self.branch, label="6")
+        self.dine_in(table_token=other.token)
+        each = Order.objects.filter(table=self.table).first().total
+        with mock.patch.object(table_calls.push, "is_configured", return_value=True), \
+                mock.patch.object(table_calls.push, "staff_subscriptions", return_value=["phone"]), \
+                mock.patch.object(table_calls.push, "send", return_value=True) as send:
+            response = self.press("bill", payment="card")
+        self.assertEqual(response.data["bill"], {"total": each * 2, "orders": 2})
+        call = TableCall.objects.get()
+        self.assertEqual((call.bill_total, call.bill_orders, call.payment), (each * 2, 2, "card"))
+        self.assertEqual(send.call_args.args[1]["body"], f"{self.branch.name} · {each * 2:.0f} ج.م · كارت")
+
+        # The cashier says "coming", then settles it; the log keeps the amount.
+        cashier = login(self.cashier)
+        self.assertEqual(cashier.post(f"/api/manage/table-calls/{call.pk}/", {"action": "seen"}, format="json").data["status"], "seen")
+        self.assertEqual(self.client.get(self.calls_url()).data["calls"][0]["status"], "seen")
+        done = cashier.post(f"/api/manage/table-calls/{call.pk}/", {"action": "done"}, format="json")
+        self.assertEqual((done.data["status"], done.data["handled_by_name"]), ("done", "cashier"))
+        self.assertEqual(cashier.get("/api/manage/table-calls/").data, [])
+        self.assertEqual(cashier.post(f"/api/manage/table-calls/{call.pk}/", {"action": "done"}, format="json").status_code, 409)
+        log = ActivityLog.objects.get(action="table.bill")
+        self.assertEqual(log.summary, f"قفل حساب ترابيزة «5 — {self.branch.name}» ({each * 2:.0f} ج.م) · كارت")
+
+        # The next people at the table start from zero.
+        self.assertEqual(self.client.get(self.calls_url()).data["bill"], {"total": 0, "orders": 0})
+        self.dine_in()
+        self.assertEqual(self.client.get(self.calls_url()).data["bill"]["orders"], 1)
+
+    def test_customer_can_take_back_a_call_nobody_answered(self):
+        call_id = self.press("waiter").data["calls"][0]["id"]
+        self.assertEqual(self.client.delete(f"{self.calls_url()}{call_id}/").status_code, 204)
+        self.assertEqual(TableCall.objects.get().status, "cancelled")
+        self.assertEqual(self.client.get(self.calls_url()).data["calls"], [])
+        self.assertEqual(self.press("waiter").status_code, 201)  # can call again
+
+    def test_bad_input_dead_codes_and_strangers_are_refused(self):
+        self.assertEqual(self.press("dance").status_code, 400)
+        self.assertEqual(self.press("bill", payment="bitcoin").status_code, 400)
+        self.table.is_active = False
+        self.table.save()
+        self.assertEqual(self.press("waiter").status_code, 404)
+        self.assertEqual(self.client.get(self.calls_url()).status_code, 404)
+        self.assertEqual(self.client.get("/api/manage/table-calls/").status_code, 403)
+        self.assertEqual(login(self.chef).get("/api/manage/table-calls/").status_code, 403)
+
+    def test_stale_calls_drop_off_the_list(self):
+        self.press("waiter")
+        TableCall.objects.update(created_at=timezone.now() - timedelta(hours=3))
+        self.assertEqual(login(self.manager).get("/api/manage/table-calls/").data, [])
+        self.assertEqual(self.press("waiter").status_code, 201)

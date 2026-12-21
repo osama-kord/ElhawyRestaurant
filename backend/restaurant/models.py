@@ -447,6 +447,42 @@ class DiningTable(models.Model):
         super().save(*args, **kwargs)
 
 
+class TableCall(models.Model):
+    """A customer at a table pressing "call the waiter" or "bring the bill"."""
+
+    KIND_CHOICES = (("waiter", "نداء الجرسون"), ("bill", "طلب الحساب"))
+    PAYMENT_CHOICES = (("", "—"), ("cash", "كاش"), ("card", "كارت"))
+    STATUS_CHOICES = (
+        ("open", "مستني"),
+        ("seen", "حد جاي"),
+        ("done", "خلص"),
+        ("cancelled", "اتلغى"),
+    )
+    ACTIVE = ("open", "seen")
+
+    table = models.ForeignKey(DiningTable, on_delete=models.CASCADE, related_name="calls")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    payment = models.CharField(max_length=10, choices=PAYMENT_CHOICES, blank=True, default="")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="open", db_index=True)
+    # What the table has ordered since its last bill, worked out when the bill was asked for.
+    bill_total = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    bill_orders = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "نداء ترابيزة"
+        verbose_name_plural = "نداءات الترابيزات"
+        ordering = ["created_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} - ترابيزة {self.table.label}"
+
+
 class Order(models.Model):
     FULFILLMENT_CHOICES = (
         ("delivery", "توصيل"),

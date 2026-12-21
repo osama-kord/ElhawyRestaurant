@@ -156,6 +156,7 @@ REST_FRAMEWORK = {
         "coupon_check": os.getenv("THROTTLE_COUPON_CHECK", "30/hour"),
         "push_subscribe": os.getenv("THROTTLE_PUSH_SUBSCRIBE", "30/hour"),
         "auth": os.getenv("THROTTLE_AUTH", "30/minute"),
+        "table_call": os.getenv("THROTTLE_TABLE_CALL", "300/hour"),
         "session": "300/minute",
         "manage": "600/minute",
     },

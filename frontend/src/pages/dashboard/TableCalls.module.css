@@ -1,0 +1,26 @@
+.panel { margin-bottom: 1.25rem; padding: 1rem; border: 2px solid var(--saffron); border-radius: var(--radius); background: #fff8e8; }
+.title { display: flex; align-items: center; gap: .45rem; margin: 0 0 .75rem; color: var(--espresso); font-size: 1rem; }
+.title svg { color: #b86e00; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.card { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; min-width: 0; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; animation: ring .8s ease 3; }
+.icon { display: grid; width: 2.6rem; height: 2.6rem; flex: none; place-items: center; border-radius: 50%; color: var(--espresso); background: var(--saffron); }
+.bill .icon { color: #fff; background: var(--olive); }
+.seen { opacity: .8; }
+.seen .icon { background: var(--olive-light); color: var(--olive); }
+.body { display: grid; flex: 1 1 9rem; min-width: 0; gap: .1rem; }
+.body strong { color: var(--espresso); font-size: .98rem; white-space: nowrap; }
+.body em { margin-inline-start: .25rem; color: #b86e00; font-size: .8rem; font-style: normal; }
+.bill .body em { color: var(--olive); }
+.body small { overflow-wrap: anywhere; color: var(--muted); font-size: .76rem; line-height: 1.5; }
+.body b { color: var(--espresso); }
+.buttons { display: flex; flex: none; gap: .35rem; }
+.buttons button { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .25rem; padding: 0 .75rem; border-radius: 999px; font: inherit; font-size: .8rem; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.buttons button:disabled { opacity: .6; cursor: default; }
+.coming { border: 1px solid var(--line); background: #fff; color: var(--espresso); }
+.done { border: 0; background: var(--espresso); color: #fff; }
+@media (max-width: 480px) {
+  .buttons { flex: 1 1 100%; }
+  .buttons button { flex: 1; justify-content: center; }
+}
+@keyframes ring { 50% { box-shadow: 0 0 0 4px rgba(245, 163, 24, .45); } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }

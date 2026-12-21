@@ -12,7 +12,8 @@ import { calculateCartTotals } from '../lib/utils';
 import { TABLE_SESSION_HOURS, readTableSession } from '../lib/table';
 import { isTemporaryOrigin, qrPath, tableUrl } from '../pages/dashboard/QrCode';
 import { DashboardTablesPage } from '../pages/dashboard/TablesPage';
-import type { ManageTable, Product, Settings } from '../types';
+import type { ManageTable, Product, Settings, StaffTableCall, TableCallState } from '../types';
+import { TableCallsPanel, callAge } from '../pages/dashboard/TableCallsPanel';
 
 const json = (data: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 const dish: Product = { ...demoProducts[0], id: 101, slug: 'kofta', name: 'كفتة', price: '100.00', category: demoCategories[0].id, is_available: true, option_groups: [] };
@@ -21,6 +22,8 @@ const table = { token: 'tok-5', label: '5', branch: 7, branch_name: 'فرع مد
 let settings: Settings;
 let fetchMock: ReturnType<typeof vi.fn>;
 let tables: ManageTable[];
+let callState: TableCallState;
+let staffCalls: StaffTableCall[];
 const calls = (method: string, part: string) => fetchMock.mock.calls
   .filter(([url, init]) => (init?.method || 'GET') === method && String(url).includes(part))
   .map(([url, init]) => ({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null }));
@@ -46,9 +49,27 @@ beforeEach(() => {
     { id: 2, token: 'tok-2', label: '2', branch: 7, branch_name: 'فرع مدينة نصر', is_active: false, order_count: 0, created_at: '' },
     { id: 3, token: 'tok-3', label: 'تراس 1', branch: 8, branch_name: 'فرع سموحة', is_active: true, order_count: 0, created_at: '' },
   ];
+  callState = { calls: [], bill: { total: 240, orders: 2 } };
+  staffCalls = [
+    { id: 9, kind: 'bill', payment: 'card', status: 'open', bill_total: '345.00', bill_orders: 3, created_at: new Date(Date.now() - 4 * 60_000).toISOString(), seen_at: null, done_at: null, table_label: '5', branch: 7, branch_name: 'فرع مدينة نصر', handled_by_name: '' },
+    { id: 10, kind: 'waiter', payment: '', status: 'seen', bill_total: null, bill_orders: 0, created_at: new Date().toISOString(), seen_at: null, done_at: null, table_label: '2', branch: 7, branch_name: 'فرع مدينة نصر', handled_by_name: 'سعيد' },
+  ];
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method || 'GET';
+    if (url.includes('/api/tables/tok-5/calls/')) {
+      if (method === 'POST') {
+        const body = JSON.parse(String(init!.body));
+        callState = { ...callState, calls: [...callState.calls, { id: callState.calls.length + 1, kind: body.kind, payment: body.payment, status: 'open', bill_total: body.kind === 'bill' ? '240.00' : null, bill_orders: body.kind === 'bill' ? 2 : 0, created_at: new Date().toISOString(), seen_at: null, done_at: null }] };
+        return json(callState, 201);
+      }
+      if (method === 'DELETE') return json(null, 204);
+      return json(callState);
+    }
+    if (url.includes('/manage/table-calls/')) {
+      if (method === 'POST') return json({ ...staffCalls[0], status: JSON.parse(String(init!.body)).action });
+      return json(staffCalls);
+    }
     if (url.includes('/api/tables/tok-5/')) return json(table);
     if (url.includes('/api/tables/')) return json({ detail: 'الكود ده مش شغال.' }, 404);
     if (url.includes('/orders/') && method === 'POST') return json({ order_number: 'EH-9', code: '654321', status: 'pending', total: 100, items: [], fulfillment_type: 'dine_in', table_label: '5' }, 201);
@@ -177,5 +198,50 @@ describe('dashboard tables page', () => {
     expect(within(sheet).getAllByRole('img', { hidden: true })).toHaveLength(1);
     expect(sheet).toHaveTextContent('ترابيزة 1');
     await waitFor(() => expect(print).toHaveBeenCalled());
+  });
+});
+
+describe('calling the waiter and asking for the bill', () => {
+  it('lets a customer at a table call the waiter and take it back', async () => {
+    localStorage.setItem('elhawy-table-v1', JSON.stringify({ ...table, at: Date.now() }));
+    renderApp('/menu');
+    expect(screen.queryByRole('link', { name: /واتساب/ })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'خدمة ترابيزة 5' }));
+    const sheet = screen.getByRole('dialog', { name: 'خدمة ترابيزة 5' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /نادي الجرسون/ }));
+    await waitFor(() => expect(calls('POST', '/tables/tok-5/calls/')[0].body).toEqual({ kind: 'waiter', payment: '' }));
+    expect(await within(sheet).findByText('بننادي الجرسون…')).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: /نادي الجرسون/ })).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'إلغاء' }));
+    await waitFor(() => expect(calls('DELETE', '/tables/tok-5/calls/1/')).toHaveLength(1));
+  });
+
+  it('asks how the customer will pay and shows the bill so far', async () => {
+    localStorage.setItem('elhawy-table-v1', JSON.stringify({ ...table, at: Date.now() }));
+    renderApp('/menu');
+    fireEvent.click(await screen.findByRole('button', { name: 'خدمة ترابيزة 5' }));
+    const sheet = screen.getByRole('dialog');
+    expect(await within(sheet).findByText(/حسابك لحد دلوقتي 240/)).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: /هات الحساب/ }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /كارت/ }));
+    await waitFor(() => expect(calls('POST', '/tables/tok-5/calls/')[0].body).toEqual({ kind: 'bill', payment: 'card' }));
+    expect(await within(sheet).findByText('طلبنا الحساب…')).toBeInTheDocument();
+  });
+
+  it('shows the cashier which tables are waiting, with the bill and payment', async () => {
+    expect(callAge(new Date(Date.now() - 20_000).toISOString())).toBe('دلوقتي');
+    expect(callAge(new Date(Date.now() - 7 * 60_000).toISOString())).toBe('من 7 د');
+    render(<QueryClientProvider client={client()}><LanguageProvider><ToastProvider><TableCallsPanel /></ToastProvider></LanguageProvider></QueryClientProvider>);
+    const bill = await screen.findByRole('listitem', { name: 'ترابيزة 5 عاوزة الحساب' });
+    expect(bill).toHaveTextContent('من 4 د');
+    expect(bill).toHaveTextContent('345');
+    expect(bill).toHaveTextContent('كارت');
+    const waiter = screen.getByRole('listitem', { name: 'ترابيزة 2 بتنادي' });
+    expect(waiter).toHaveTextContent('رايحله سعيد');
+    expect(within(waiter).queryByRole('button', { name: /جاي/ })).not.toBeInTheDocument();
+    fireEvent.click(within(bill).getByRole('button', { name: /جاي/ }));
+    await waitFor(() => expect(calls('POST', '/manage/table-calls/9/')[0].body).toEqual({ action: 'seen' }));
+    fireEvent.click(within(bill).getByRole('button', { name: /اتقفل/ }));
+    await waitFor(() => expect(calls('POST', '/manage/table-calls/9/')[1].body).toEqual({ action: 'done' }));
   });
 });

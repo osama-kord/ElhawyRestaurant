@@ -9,6 +9,7 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { NetworkBanner } from './NetworkBanner';
 import { TableBanner } from './TableBanner';
+import { TableService } from './TableService';
 import styles from './Layout.module.css';
 
 function Breadcrumb() {
@@ -33,6 +34,8 @@ function Breadcrumb() {
 function FloatingWhatsapp() {
   const { data: settings } = useSettings();
   const { t } = useLanguage();
+  const { table } = useCart();
+  if (table) return <TableService />; // at a table the waiter is nearer than WhatsApp
   if (!isPhoneConfigured(settings.whatsapp)) return null;
   return (
     <a className={styles.whatsapp} href={whatsappUrl(settings.whatsapp, 'السلام عليكم، نفسي أطلب من مطعم الحاوي.')} target="_blank" rel="noreferrer" aria-label={t('whatsapp')}>

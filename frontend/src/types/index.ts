@@ -484,3 +484,31 @@ export interface ManageTable extends TableInfo {
   order_count: number;
   created_at: string;
 }
+
+export type TableCallKind = 'waiter' | 'bill';
+export type TableCallPayment = '' | 'cash' | 'card';
+export type TableCallStatus = 'open' | 'seen' | 'done' | 'cancelled';
+
+export interface TableCall {
+  id: number;
+  kind: TableCallKind;
+  payment: TableCallPayment;
+  status: TableCallStatus;
+  bill_total: string | number | null;
+  bill_orders: number;
+  created_at: string;
+  seen_at: string | null;
+  done_at: string | null;
+}
+
+export interface TableCallState {
+  calls: TableCall[];
+  bill: { total: string | number; orders: number };
+}
+
+export interface StaffTableCall extends TableCall {
+  table_label: string;
+  branch: number;
+  branch_name: string;
+  handled_by_name: string;
+}
