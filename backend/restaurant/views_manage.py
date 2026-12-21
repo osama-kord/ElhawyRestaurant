@@ -28,6 +28,8 @@ from .serializers_manage import (
 )
 from .permissions import IsManager, IsStaffMember, is_manager
 from .services.orders import transition_order_status
+from .audit import AuditMixin
+from .services.activity import describe_changes, diff, display, record, snapshot
 
 
 class ManageThrottle(ScopedRateThrottle):
@@ -114,8 +116,9 @@ class ManageOrderStatusView(ManageAuthMixin, APIView):
         order = generics.get_object_or_404(Order, order_number=order_number)
         serializer = OrderStatusUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        previous = order.get_status_display()
         try:
-            transition_order_status(order, serializer.validated_data["status"])
+            changed = transition_order_status(order, serializer.validated_data["status"])
         except ValueError:
             return Response(
                 {"detail": "لا يمكن نقل الطلب إلى هذه الحالة الآن."},
@@ -126,6 +129,14 @@ class ManageOrderStatusView(ManageAuthMixin, APIView):
             .prefetch_related("items", "status_events")
             .get(pk=order.pk)
         )
+        if changed:
+            label = f"#{order.code} · {order.customer_name}"
+            if order.status == "cancelled":
+                summary = f"إلغاء الطلب #{order.code} ({order.customer_name} · {display('total', order.total)} ج.م)"
+            else:
+                summary = f"الطلب #{order.code}: {previous} ← {order.get_status_display()}"
+            record(request.user, f"order.{order.status}", "order", summary, target_id=order.order_number,
+                   label=label, changes={"status": [previous, order.get_status_display()]})
         return Response(OrderDetailSerializer(order).data)
 
 
@@ -143,28 +154,48 @@ class ManageSettingsView(ManageAuthMixin, APIView):
         instance = RestaurantSettings.get_solo()
         serializer = ManageSettingsSerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        fields = [field for field in serializer.validated_data if field != "status"]
+        before = snapshot(instance, fields)
         serializer.save()
+        changes = diff(before, snapshot(instance, fields))
+        if changes:
+            if set(changes) <= {"is_accepting_orders", "pause_message"} and "is_accepting_orders" in changes:
+                summary = "رجوع استقبال الطلبات" if instance.is_accepting_orders else "إيقاف استقبال الطلبات مؤقتًا"
+                if not instance.is_accepting_orders and instance.pause_message:
+                    summary += f": «{instance.pause_message[:80]}»"
+            else:
+                summary = f"تعديل الإعدادات: {describe_changes(changes)}"
+            record(request.user, "settings.update", "settings", summary, target=instance, label="إعدادات المطعم", changes=changes)
         return Response(serializer.data)
 
 
-class ManageDeliveryZoneListView(ManagerAuthMixin, generics.ListCreateAPIView):
+class ZoneAudit(AuditMixin):
+    audit_type = "zone"
+    audit_noun = "منطقة توصيل"
+
+    def created_summary(self, obj) -> str:
+        return f"إضافة منطقة توصيل «{obj.name}» برسوم {display('fee', obj.fee)} ج.م"
+
+
+class ManageDeliveryZoneListView(ZoneAudit, ManagerAuthMixin, generics.ListCreateAPIView):
     serializer_class = ManageDeliveryZoneSerializer
     pagination_class = None
     queryset = DeliveryZone.objects.order_by("order", "name")
 
 
-class ManageDeliveryZoneDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+class ManageDeliveryZoneDetailView(ZoneAudit, ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
     """Zones already used by orders are deactivated instead of deleted, to keep history."""
 
     serializer_class = ManageDeliveryZoneSerializer
     queryset = DeliveryZone.objects.all()
 
-    def perform_destroy(self, instance):
+    def audit_destroy(self, instance) -> str:
         if instance.orders.exists():
             instance.is_active = False
             instance.save(update_fields=["is_active"])
-        else:
-            instance.delete()
+            return "hidden"
+        instance.delete()
+        return "deleted"
 
 
 def _coupon_queryset():
@@ -175,7 +206,24 @@ def _coupon_queryset():
     ).order_by("-created_at")
 
 
-class ManageCouponListView(ManagerAuthMixin, generics.ListCreateAPIView):
+class CouponAudit(AuditMixin):
+    audit_type = "coupon"
+    audit_noun = "كوبون"
+
+    def audit_label(self, obj) -> str:
+        return obj.code
+
+    def created_summary(self, obj) -> str:
+        value = f"{display('value', obj.value)}%" if obj.kind == "percent" else f"{display('value', obj.value)} ج.م"
+        return f"إضافة كوبون «{obj.code}»: خصم {value}"
+
+    def updated_summary(self, obj, changes: dict) -> str:
+        if set(changes) == {"is_active"}:
+            return f"{'تشغيل' if obj.is_active else 'إيقاف'} كوبون «{obj.code}»"
+        return super().updated_summary(obj, changes)
+
+
+class ManageCouponListView(CouponAudit, ManagerAuthMixin, generics.ListCreateAPIView):
     serializer_class = ManageCouponSerializer
     pagination_class = None
 
@@ -183,7 +231,7 @@ class ManageCouponListView(ManagerAuthMixin, generics.ListCreateAPIView):
         return _coupon_queryset()
 
 
-class ManageCouponDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+class ManageCouponDetailView(CouponAudit, ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
     """Codes already used by orders are deactivated instead of deleted, to keep history."""
 
     serializer_class = ManageCouponSerializer
@@ -191,12 +239,13 @@ class ManageCouponDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyAPI
     def get_queryset(self):
         return _coupon_queryset()
 
-    def perform_destroy(self, instance):
+    def audit_destroy(self, instance) -> str:
         if instance.orders.exists():
             instance.is_active = False
             instance.save(update_fields=["is_active"])
-        else:
-            instance.delete()
+            return "hidden"
+        instance.delete()
+        return "deleted"
 
 
 class ManageBranchListView(ManagerAuthMixin, generics.ListAPIView):
@@ -205,7 +254,10 @@ class ManageBranchListView(ManagerAuthMixin, generics.ListAPIView):
     queryset = Branch.objects.order_by("order", "name")
 
 
-class ManageBranchUpdateView(ManagerAuthMixin, generics.UpdateAPIView):
+class ManageBranchUpdateView(AuditMixin, ManagerAuthMixin, generics.UpdateAPIView):
+    audit_type = "branch"
+    audit_noun = "فرع"
+
     serializer_class = ManageBranchUpdateSerializer
     queryset = Branch.objects.all()
 

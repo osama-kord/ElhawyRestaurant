@@ -14,6 +14,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 
 from .permissions import role_of
+from .services.activity import record
 
 UserSchema = inline_serializer("StaffUser", {
     "username": serializers.CharField(),
@@ -37,6 +38,16 @@ class SessionThrottle(ScopedRateThrottle):
     """Cheap session checks must not consume the login brute-force budget."""
 
     scope = "session"
+
+
+def _log_failed_login(username: str) -> None:
+    """Only for names that belong to a staff account, so random guesses don't flood the log."""
+    from django.contrib.auth import get_user_model
+
+    user = get_user_model().objects.filter(username__iexact=username, is_staff=True).first()
+    if user is not None:
+        record(None, "auth.failed", "auth", f"محاولة دخول بكلمة سر غلط على حساب «{user.username}»",
+               target=user, label=user.username, actor_name="—")
 
 
 def user_payload(user) -> dict:
@@ -67,6 +78,7 @@ class LoginView(APIView):
             )
         user = authenticate(request, username=username, password=password)
         if user is None:
+            _log_failed_login(username)
             return Response(
                 {"detail": "اسم المستخدم أو كلمة المرور غير صحيحة."},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -77,6 +89,7 @@ class LoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         login(request, user)
+        record(user, "auth.login", "auth", "تسجيل دخول للوحة التحكم", target=user, label=user.username)
         return Response(user_payload(user))
 
 

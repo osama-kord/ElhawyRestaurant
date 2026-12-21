@@ -11,6 +11,7 @@ from django.db import transaction
 from rest_framework import generics, serializers
 
 from .permissions import MANAGERS_GROUP, ROLES, role_of
+from .services.activity import describe_changes, diff, display, record
 from .views_manage import ManagerAuthMixin
 
 User = get_user_model()
@@ -106,6 +107,14 @@ def _set_role(user, role: str) -> None:
     user.__dict__.pop("_elhawy_role", None)
 
 
+def _staff_state(user) -> dict:
+    return {"name": user.first_name or "—", "role": display("role", role_of(user) or "cashier"), "is_active": display("is_active", user.is_active)}
+
+
+def _staff_label(user) -> str:
+    return user.first_name or user.username
+
+
 def _staff_queryset():
     return User.objects.filter(is_staff=True).prefetch_related("groups").order_by("-is_superuser", "-is_active", "username")
 
@@ -113,6 +122,12 @@ def _staff_queryset():
 class ManageStaffListView(ManagerAuthMixin, generics.ListCreateAPIView):
     serializer_class = StaffSerializer
     pagination_class = None
+
+    def perform_create(self, serializer):
+        user = serializer.save()
+        record(self.request.user, "staff.create", "staff",
+               f"إضافة موظف «{_staff_label(user)}» باسم دخول {user.username} ({display('role', role_of(user))})",
+               target=user, label=_staff_label(user))
 
     def get_queryset(self):
         return _staff_queryset()
@@ -123,6 +138,28 @@ class ManageStaffDetailView(ManagerAuthMixin, generics.RetrieveUpdateAPIView):
 
     serializer_class = StaffSerializer
     http_method_names = ["get", "patch", "head", "options"]
+
+    def perform_update(self, serializer):
+        user = serializer.instance
+        before = _staff_state(user)
+        serializer.save()
+        user.refresh_from_db()
+        user.__dict__.pop("_elhawy_role", None)
+        changes = diff(before, _staff_state(user))
+        label = _staff_label(user)
+        if serializer.validated_data.get("password"):
+            changes["password"] = ["—", "اتغيرت"]
+        if not changes:
+            return
+        if set(changes) == {"is_active"}:
+            summary = f"{'تشغيل' if user.is_active else 'إيقاف'} حساب «{label}»"
+        elif set(changes) == {"role"}:
+            summary = f"تغيير صلاحية «{label}»: {changes['role'][0]} ← {changes['role'][1]}"
+        elif set(changes) == {"password"}:
+            summary = f"تغيير كلمة سر «{label}»"
+        else:
+            summary = f"تعديل حساب «{label}»: {describe_changes(changes)}"
+        record(self.request.user, "staff.update", "staff", summary, target=user, label=label, changes=changes)
 
     def get_queryset(self):
         return _staff_queryset()

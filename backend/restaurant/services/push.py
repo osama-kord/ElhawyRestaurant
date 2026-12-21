@@ -142,8 +142,16 @@ def messages_for(order: Order, event: str) -> list[tuple[PushSubscription, dict]
             "tag": f"new-order-{order.order_number}",
             "renotify": True,
         }
-        out += [(sub, payload) for sub in PushSubscription.objects.filter(audience="staff")]
+        out += [(sub, payload) for sub in staff_subscriptions()]
     return out
+
+
+def staff_subscriptions(managers_only: bool = False):
+    """Devices of staff accounts that are still active (a switched-off account hears nothing)."""
+    from ..permissions import is_manager
+
+    subs = PushSubscription.objects.filter(audience="staff", user__is_active=True, user__is_staff=True).select_related("user")
+    return [sub for sub in subs if is_manager(sub.user)] if managers_only else list(subs)
 
 
 def deliver(order_id: int, event: str) -> int:

@@ -798,3 +798,47 @@ class PushSubscription(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_audience_display()} — {self.endpoint[:40]}…"
+
+
+class ActivityLog(models.Model):
+    """Who did what in the dashboard: order status changes, menu and price edits, settings,
+    coupons, staff accounts and sign-ins. Rows are only ever added, never edited."""
+
+    TARGET_CHOICES = (
+        ("order", "طلب"),
+        ("product", "صنف"),
+        ("category", "قسم"),
+        ("settings", "الإعدادات"),
+        ("coupon", "كوبون"),
+        ("zone", "منطقة توصيل"),
+        ("branch", "فرع"),
+        ("staff", "موظف"),
+        ("auth", "دخول"),
+        ("report", "تقرير"),
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="activity",
+    )
+    # Kept as text so the history still reads right if the account is renamed or removed.
+    actor_name = models.CharField(max_length=150, blank=True)
+    action = models.CharField(max_length=40, db_index=True)
+    target_type = models.CharField(max_length=12, choices=TARGET_CHOICES)
+    target_id = models.CharField(max_length=64, blank=True)
+    target_label = models.CharField(max_length=200, blank=True)
+    summary = models.CharField(max_length=400)
+    changes = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "حركة"
+        verbose_name_plural = "سجل الحركات"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["target_type", "target_id"], name="activity_target_idx"),
+            models.Index(fields=["actor", "-created_at"], name="activity_actor_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.actor_name or '—'}: {self.summary}"

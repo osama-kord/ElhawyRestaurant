@@ -13,6 +13,31 @@ from .permissions import IsManager, ManagerOrReadOnlyForStaff, is_manager
 from .serializers_menu import ManageCategorySerializer, ManageMenuProductSerializer
 from .services.images import ImageError, delete_if_unused, process_upload
 from .views_manage import CASHIER_PRODUCT_FIELDS, ManageAuthMixin, ManagerAuthMixin
+from .audit import AuditMixin
+from .services.activity import display, option_summary, record
+
+
+class ProductAudit(AuditMixin):
+    audit_type = "product"
+    audit_noun = "صنف"
+
+    def audit_extra(self, obj) -> dict:
+        if "option_groups" not in self.request.data:
+            return {}
+        return {"option_groups": option_summary(obj)}
+
+    def created_summary(self, obj) -> str:
+        return f"إضافة صنف «{obj.name}» بسعر {display('price', obj.price)} ج.م في قسم «{obj.category}»"
+
+    def updated_summary(self, obj, changes: dict) -> str:
+        if set(changes) == {"is_available"}:
+            return f"«{obj.name}» خلص" if not obj.is_available else f"«{obj.name}» رجع متاح"
+        return super().updated_summary(obj, changes)
+
+    def deleted_summary(self, label: str, outcome: str) -> str:
+        if outcome == "hidden":
+            return f"إخفاء صنف «{label}» من المنيو (كان اتطلب قبل كده، فاتخفى بدل ما يتمسح)"
+        return f"مسح صنف «{label}» من المنيو"
 
 
 def _products():
@@ -23,7 +48,7 @@ def _products():
     ).order_by("category__order", "order", "name")
 
 
-class ManageProductListView(ManageAuthMixin, generics.ListCreateAPIView):
+class ManageProductListView(ProductAudit, ManageAuthMixin, generics.ListCreateAPIView):
     permission_classes = [ManagerOrReadOnlyForStaff]
     serializer_class = ManageMenuProductSerializer
     pagination_class = None
@@ -32,7 +57,7 @@ class ManageProductListView(ManageAuthMixin, generics.ListCreateAPIView):
         return _products()
 
 
-class ManageProductDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+class ManageProductDetailView(ProductAudit, ManageAuthMixin, generics.RetrieveUpdateDestroyAPIView):
     """Cashiers may only switch a dish to sold out and back. Deleting a dish that was
     ordered before just hides it, so old orders and reports stay complete."""
 
@@ -51,14 +76,15 @@ class ManageProductDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPI
             return Response({"detail": IsManager.message}, status=status.HTTP_403_FORBIDDEN)
         return super().destroy(request, *args, **kwargs)
 
-    def perform_destroy(self, instance):
+    def audit_destroy(self, instance) -> str:
         if instance.order_items.exists():
             instance.is_active = False
             instance.save(update_fields=["is_active"])
-            return
+            return "hidden"
         old = instance.image.name if instance.image else ""
         instance.delete()
         delete_if_unused(old, Product.objects.all(), Category.objects.all())
+        return "deleted"
 
 
 class _ImageView(ManagerAuthMixin, APIView):
@@ -66,6 +92,8 @@ class _ImageView(ManagerAuthMixin, APIView):
     model = None
     serializer_class = None
     prefix = ""
+    audit_type = ""
+    audit_noun = ""
 
     def _object(self, pk):
         return generics.get_object_or_404(self.model, pk=pk)
@@ -84,6 +112,8 @@ class _ImageView(ManagerAuthMixin, APIView):
         old = obj.image.name if obj.image else ""
         obj.image.save(content.name, content, save=True)
         delete_if_unused(old, Product.objects.all(), Category.objects.all())
+        verb = "تغيير" if old else "إضافة"
+        record(request.user, f"{self.audit_type}.image", self.audit_type, f"{verb} صورة {self.audit_noun} «{obj.name}»", target=obj, label=obj.name)
         return self._respond(obj)
 
     def delete(self, request, pk):
@@ -92,11 +122,15 @@ class _ImageView(ManagerAuthMixin, APIView):
         obj.image = None
         obj.save(update_fields=["image"])
         delete_if_unused(old, Product.objects.all(), Category.objects.all())
+        if old:
+            record(request.user, f"{self.audit_type}.image", self.audit_type, f"شيل صورة {self.audit_noun} «{obj.name}»", target=obj, label=obj.name)
         return self._respond(obj)
 
 
 class ManageProductImageView(_ImageView):
     model = Product
+    audit_type = "product"
+    audit_noun = "صنف"
     serializer_class = ManageMenuProductSerializer
 
     def _object(self, pk):
@@ -105,6 +139,8 @@ class ManageProductImageView(_ImageView):
 
 class ManageCategoryImageView(_ImageView):
     model = Category
+    audit_type = "category"
+    audit_noun = "قسم"
     serializer_class = ManageCategorySerializer
 
 
@@ -112,7 +148,12 @@ def _categories():
     return Category.objects.annotate(product_count=Count("products")).order_by("order", "name")
 
 
-class ManageCategoryListView(ManageAuthMixin, generics.ListCreateAPIView):
+class CategoryAudit(AuditMixin):
+    audit_type = "category"
+    audit_noun = "قسم"
+
+
+class ManageCategoryListView(CategoryAudit, ManageAuthMixin, generics.ListCreateAPIView):
     permission_classes = [ManagerOrReadOnlyForStaff]
     serializer_class = ManageCategorySerializer
     pagination_class = None
@@ -121,7 +162,7 @@ class ManageCategoryListView(ManageAuthMixin, generics.ListCreateAPIView):
         return _categories()
 
 
-class ManageCategoryDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+class ManageCategoryDetailView(CategoryAudit, ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ManageCategorySerializer
 
     def get_queryset(self):
@@ -134,7 +175,11 @@ class ManageCategoryDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyA
                 {"detail": "القسم ده فيه أصناف. انقلها لقسم تاني أو اقفل القسم بدل ما تمسحه."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        old = category.image.name if category.image else ""
-        category.delete()
-        delete_if_unused(old, Product.objects.all(), Category.objects.all())
+        self.perform_destroy(category)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def audit_destroy(self, instance) -> str:
+        old = instance.image.name if instance.image else ""
+        instance.delete()
+        delete_if_unused(old, Product.objects.all(), Category.objects.all())
+        return "deleted"

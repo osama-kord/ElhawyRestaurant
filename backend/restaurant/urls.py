@@ -39,6 +39,7 @@ from .views_menu import (
     ManageProductListView,
 )
 from .views_staff import ManageStaffDetailView, ManageStaffListView
+from .views_reports import ManageActivityListView, ManageDailySummaryView, ManageOrdersExportView
 
 urlpatterns = [
     path("health/", health_view, name="health"),
@@ -57,6 +58,9 @@ urlpatterns = [
     path("manage/push/", ManagePushView.as_view(), name="manage-push"),
     path("manage/staff/", ManageStaffListView.as_view(), name="manage-staff"),
     path("manage/staff/<int:pk>/", ManageStaffDetailView.as_view(), name="manage-staff-detail"),
+    path("manage/activity/", ManageActivityListView.as_view(), name="manage-activity"),
+    path("manage/reports/daily/", ManageDailySummaryView.as_view(), name="manage-daily-summary"),
+    path("manage/reports/orders.xlsx", ManageOrdersExportView.as_view(), name="manage-orders-export"),
     path(
         "orders/<uuid:order_number>/track/",
         OrderTrackingView.as_view(),
