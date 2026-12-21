@@ -39,6 +39,9 @@ from .views_menu import (
     ManageProductListView,
 )
 from .views_staff import ManageStaffDetailView, ManageStaffListView
+from .views_tables import (
+    ManageTableBulkView, ManageTableDetailView, ManageTableListView, ManageTableRotateView, TableLookupView,
+)
 from .views_kitchen import KitchenActionView, KitchenBoardView
 from .views_reports import ManageActivityListView, ManageDailySummaryView, ManageOrdersExportView
 
@@ -97,6 +100,11 @@ urlpatterns = [
     path("manage/products/", ManageProductListView.as_view(), name="manage-products"),
     path("manage/products/<int:pk>/", ManageProductDetailView.as_view(), name="manage-product-update"),
     path("manage/products/<int:pk>/image/", ManageProductImageView.as_view(), name="manage-product-image"),
+    path("tables/<str:token>/", TableLookupView.as_view(), name="table-lookup"),
+    path("manage/tables/", ManageTableListView.as_view(), name="manage-tables"),
+    path("manage/tables/bulk/", ManageTableBulkView.as_view(), name="manage-tables-bulk"),
+    path("manage/tables/<int:pk>/", ManageTableDetailView.as_view(), name="manage-table-detail"),
+    path("manage/tables/<int:pk>/rotate/", ManageTableRotateView.as_view(), name="manage-table-rotate"),
     path("manage/categories/", ManageCategoryListView.as_view(), name="manage-categories"),
     path("manage/categories/<int:pk>/", ManageCategoryDetailView.as_view(), name="manage-category-detail"),
     path("manage/categories/<int:pk>/image/", ManageCategoryImageView.as_view(), name="manage-category-image"),

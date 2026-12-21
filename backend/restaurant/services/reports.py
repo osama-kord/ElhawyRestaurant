@@ -76,6 +76,7 @@ class DaySummary:
     top: list[dict]
     last_week_revenue: Decimal
     busiest_hour: int | None
+    dine_in: int = 0
 
     @property
     def change_vs_last_week(self) -> int | None:
@@ -93,6 +94,7 @@ class DaySummary:
             "avg_order": f"{self.avg_order:.2f}",
             "delivery": self.delivery,
             "pickup": self.pickup,
+            "dine_in": self.dine_in,
             "discounts": f"{self.discounts:.2f}",
             "top": self.top,
             "last_week_revenue": f"{self.last_week_revenue:.2f}",
@@ -128,6 +130,7 @@ def summarize(day: date) -> DaySummary:
         avg_order=(revenue / count).quantize(Decimal("0.01")) if count else Decimal("0.00"),
         delivery=active.filter(fulfillment_type="delivery").count(),
         pickup=active.filter(fulfillment_type="pickup").count(),
+        dine_in=active.filter(fulfillment_type="dine_in").count(),
         discounts=Decimal(totals["discounts"] or 0),
         top=top,
         last_week_revenue=Decimal(last_week.aggregate(value=Sum("total"))["value"] or 0),
@@ -245,7 +248,12 @@ def build_orders_workbook(first: date, last: date) -> bytes:
             + (f" ({'، '.join(option.get('name', '') for option in item.options)})" if getattr(item, "options", None) else "")
             for item in order.items.all()
         )
-        place = (order.delivery_zone.name if order.delivery_zone else order.area) if order.fulfillment_type == "delivery" else (order.branch.name if order.branch else "")
+        if order.fulfillment_type == "delivery":
+            place = order.delivery_zone.name if order.delivery_zone else order.area
+        else:
+            place = order.branch.name if order.branch else ""
+            if order.table_label:
+                place = f"{place} · ترابيزة {order.table_label}"
         write(ws_orders, [
             order.code, day, local.date(), local.strftime("%H:%M"), order.customer_name, order.phone,
             order.get_fulfillment_type_display(), place or "", order.address, items,

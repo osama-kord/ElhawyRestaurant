@@ -20,7 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from restaurant.models import (
-    Branch, Coupon, DeliveryZone, Order, OrderItem, OrderStatusEvent, Product, RestaurantSettings,
+    Branch, Coupon, DeliveryZone, DiningTable, Order, OrderItem, OrderStatusEvent, Product, RestaurantSettings,
 )
 from restaurant.services.coupons import compute_discount
 from restaurant.services.demo import DEMO_KEY_PREFIX
@@ -74,11 +74,14 @@ class Command(BaseCommand):
             call_command("seed_restaurant", stdout=self.stdout)
             self.prepare_settings(phone)
         self.prepare_coupons()
+        tables = self.prepare_tables()
         created = self.create_orders(days, random.Random(seed))
         self.stdout.write(self.style.SUCCESS(
             f"الديمو جاهز: {created} طلب تجريبي على {days} يوم (منهم {len(LIVE_ORDERS)} شغالين دلوقتي)، "
             "وكوبونات HAWY10 و AHLAN25."
         ))
+        if tables:
+            self.stdout.write(f"واتضاف {tables} ترابيزة (1 لـ 8 في كل فرع) — أكوادها في لوحة التحكم ← الترابيزات و QR.")
         if not phone:
             self.stdout.write("تلميح: ضيف --phone 01xxxxxxxxx عشان زرار الاتصال وواتساب يظهروا برقمك.")
         self.stdout.write("قبل الاستخدام الحقيقي: python manage.py prepare_demo --clear")
@@ -117,6 +120,15 @@ class Command(BaseCommand):
                           "max_uses": None, "max_uses_per_phone": None},
             )
 
+    def prepare_tables(self) -> int:
+        """Tables 1–8 per active branch, so the QR flow can be shown. Existing ones stay as they are."""
+        created = 0
+        for branch in Branch.objects.filter(is_active=True):
+            for number in range(1, 9):
+                _, made = DiningTable.objects.get_or_create(branch=branch, label=str(number))
+                created += made
+        return created
+
     @transaction.atomic
     def create_orders(self, days: int, rng: random.Random) -> int:
         products = list(
@@ -127,6 +139,9 @@ class Command(BaseCommand):
             raise CommandError("المنيو فاضي. شغّل seed_restaurant الأول أو شيل --keep-menu.")
         zones = list(DeliveryZone.objects.filter(is_active=True))
         branches = list(Branch.objects.filter(is_active=True))
+        self.tables = {}
+        for table in DiningTable.objects.filter(is_active=True, branch__in=branches):
+            self.tables.setdefault(table.branch_id, []).append(table)
         coupons = {coupon.code: coupon for coupon in Coupon.objects.filter(code__in=[c["code"] for c in COUPONS])}
         now = timezone.localtime()
         today = now.date()
@@ -166,18 +181,24 @@ class Command(BaseCommand):
                 coupon = candidate
         discount = compute_discount(coupon, subtotal) if coupon else Decimal("0")
         name = rng.choice(NAMES)
+        branch = None if delivery else rng.choice(branches)
+        table = None
+        if branch and self.tables.get(branch.pk) and rng.random() < 0.5:
+            table = rng.choice(self.tables[branch.pk])  # eaten in the restaurant, ordered by QR
         order = Order.objects.create(
             idempotency_key=f"{DEMO_KEY_PREFIX}{uuid.uuid4().hex}",
             customer_name=name,
-            phone=f"0100000{rng.randint(1000, 9999)}",
+            phone="" if table and rng.random() < 0.6 else f"0100000{rng.randint(1000, 9999)}",
             address=f"{rng.randint(1, 90)} {rng.choice(STREETS)} - الدور {rng.randint(1, 9)}" if delivery else "",
             area=zone.name if zone else ("القاهرة" if delivery else ""),
             notes=rng.choice(NOTES),
-            branch=None if delivery else rng.choice(branches),
+            branch=branch,
+            table=table,
+            table_label=table.label if table else "",
             delivery_zone=zone,
             coupon=coupon,
             coupon_code=coupon.code if coupon else "",
-            fulfillment_type="delivery" if delivery else "pickup",
+            fulfillment_type="delivery" if delivery else ("dine_in" if table else "pickup"),
             payment_method="card_on_delivery" if rng.random() < 0.2 else "cash",
             subtotal=subtotal,
             delivery_fee=fee,

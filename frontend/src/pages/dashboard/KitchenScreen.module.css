@@ -90,6 +90,7 @@
 .ticketMeta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .badge { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 999px; font-size: .95rem; font-weight: 800; }
 .badgeDelivery { background: rgba(104, 114, 64, .35); color: #dfe7b8; }
+.badgeTable { background: var(--saffron); color: var(--espresso); font-size: 1.05rem; }
 .badgePickup { background: rgba(245, 163, 24, .2); color: var(--saffron-light); }
 .branch { color: var(--k-muted); font-size: .9rem; }
 

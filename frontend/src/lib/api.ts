@@ -23,6 +23,8 @@ import type {
   KitchenAction,
   KitchenBoard,
   KitchenTicket,
+  ManageTable,
+  TableInfo,
   DailySummary,
   StaffInput,
   ManageSettingsPatch,
@@ -264,6 +266,16 @@ export const api = {
     request<StaffMember>('/manage/staff/', { method: 'POST', body: JSON.stringify(input) }),
   manageUpdateStaff: (id: number, input: StaffInput) =>
     request<StaffMember>(`/manage/staff/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
+  table: (token: string) => request<TableInfo>(`/tables/${encodeURIComponent(token)}/`),
+  manageTables: (branch?: number) => request<ManageTable[]>(`/manage/tables/${branch ? `?branch=${branch}` : ''}`),
+  manageCreateTable: (table: { branch: number; label: string }) =>
+    request<ManageTable>('/manage/tables/', { method: 'POST', body: JSON.stringify(table) }),
+  manageBulkTables: (input: { branch: number; start: number; end: number; prefix?: string }) =>
+    request<{ created: number; skipped: number }>('/manage/tables/bulk/', { method: 'POST', body: JSON.stringify(input) }),
+  manageUpdateTable: (id: number, patch: Partial<Pick<ManageTable, 'label' | 'is_active'>>) =>
+    request<ManageTable>(`/manage/tables/${id}/`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  manageDeleteTable: (id: number) => request<void>(`/manage/tables/${id}/`, { method: 'DELETE' }),
+  manageRotateTable: (id: number) => request<ManageTable>(`/manage/tables/${id}/rotate/`, { method: 'POST' }),
   kitchenBoard: () => request<KitchenBoard>('/kitchen/orders/'),
   kitchenAction: (orderNumber: string, action: KitchenAction) =>
     request<KitchenTicket>(`/kitchen/orders/${encodeURIComponent(orderNumber)}/${action}/`, { method: 'POST' }),

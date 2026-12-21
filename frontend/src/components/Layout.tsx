@@ -8,12 +8,13 @@ import { formatPrice, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { NetworkBanner } from './NetworkBanner';
+import { TableBanner } from './TableBanner';
 import styles from './Layout.module.css';
 
 function Breadcrumb() {
   const { pathname } = useLocation();
   const { t } = useLanguage();
-  if (pathname === '/') return null;
+  if (pathname === '/' || pathname.startsWith('/t/')) return null;
   const names: Record<string, string> = {
     '/menu': t('menuBreadcrumb'), '/offers': t('offersBreadcrumb'), '/branches': t('branchesBreadcrumb'),
     '/about': t('aboutBreadcrumb'), '/contact': t('contactBreadcrumb'), '/cart': t('cartBreadcrumb'),
@@ -67,6 +68,7 @@ export function Layout() {
     <>
       <a href="#main-content" className="skipLink">{t('skipToContent')}</a>
       <NetworkBanner />
+      <TableBanner />
       <Header />
       <Breadcrumb />
       <main id="main-content"><Outlet /></main>

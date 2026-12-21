@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 
-from restaurant.models import Coupon, Order, OrderStatusEvent, RestaurantSettings, WhatsAppNotification
+from restaurant.models import Branch, Coupon, DiningTable, Order, OrderStatusEvent, RestaurantSettings, WhatsAppNotification
 from restaurant.services.demo import is_demo_order
 from restaurant.services.orders import transition_order_status
 
@@ -40,6 +40,12 @@ class PrepareDemoTests(TestCase):
             ["pending", "confirmed", "preparing", "on_the_way"],
         )
         self.assertTrue(orders.filter(status="completed").exists())
+        # Tables 1–8 in each branch, and some orders came from them by QR.
+        self.assertIn("ترابيزة", output)
+        self.assertEqual(DiningTable.objects.count(), 8 * Branch.objects.filter(is_active=True).count())
+        dine_in = orders.filter(fulfillment_type="dine_in")
+        self.assertTrue(dine_in.exists())
+        self.assertTrue(all(o.table and o.table_label == o.table.label and o.branch_id == o.table.branch_id for o in dine_in))
 
     def test_no_demo_wording_and_wide_opening_hours(self):
         run("--days", "1", "--phone", "0122 333 4444")

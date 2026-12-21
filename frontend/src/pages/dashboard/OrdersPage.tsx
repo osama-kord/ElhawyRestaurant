@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, ChefHat, Clock3, MessageCircle, Phone, Printer, RefreshCw } from 'lucide-react';
+import { BellRing, ChefHat, Clock3, MessageCircle, Phone, Printer, RefreshCw, UtensilsCrossed } from 'lucide-react';
 import { api } from '../../lib/api';
 import { errorMessage } from '../../hooks/useApi';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -58,14 +58,17 @@ const formatTime = (value: string) =>
 
 const formatMoney = (value: number | string, currency: string) => formatPrice(value, currency);
 
-// Pickup orders never go "on the way": the kitchen hands them over at the branch.
+// Pickup and table orders never go "on the way": they are handed over in the branch.
 const transitionsFor = (order: ManageOrder): OrderStatus[] =>
-  order.fulfillment_type === 'pickup' && order.status === 'preparing'
+  order.fulfillment_type !== 'delivery' && order.status === 'preparing'
     ? ['completed', 'cancelled']
     : NEXT_TRANSITIONS[order.status];
 
-const actionLabel = (order: ManageOrder, next: OrderStatus) =>
-  next === 'completed' && order.fulfillment_type === 'pickup' ? 'تم التسليم للعميل' : ACTION_LABELS[next];
+const actionLabel = (order: ManageOrder, next: OrderStatus) => {
+  if (next !== 'completed') return ACTION_LABELS[next];
+  if (order.fulfillment_type === 'dine_in') return 'اتقدّم على الترابيزة';
+  return order.fulfillment_type === 'pickup' ? 'تم التسليم للعميل' : ACTION_LABELS[next];
+};
 
 const minutesSince = (value: string) => Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
 
@@ -92,6 +95,7 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
         {waiting !== null && <span className={`${styles.waitTag} ${waiting >= Math.max(order.eta_minutes || 30, 10) ? styles.waitLate : ''}`}><Clock3 size={12} /> {waiting} د</span>}
         {isNewPending(order) && <span className={styles.newTag}>جديد</span>}
         <span className={`${styles.badge} ${BADGE_STYLES[order.status]}`}>{order.status_display}</span>
+        {order.table_label && <span className={`${styles.badge} ${styles.badgeTable}`}><UtensilsCrossed size={12} /> ترابيزة {order.table_label}</span>}
         {order.kitchen_ready_at && order.status === 'preparing' && <span className={`${styles.badge} ${styles.badgeKitchenReady}`}><ChefHat size={12} /> جاهز من المطبخ</span>}
         <button type="button" className={styles.printBtn} onClick={() => setPrinting(true)} aria-label={`اطبع بون الطلب #${order.code}`} title="اطبع بون المطبخ"><Printer size={15} /></button>
       </div>
@@ -99,8 +103,8 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
       <div>
         <h3 className={styles.customerName}>{order.customer_name}</h3>
         <div className={styles.metaRow}>
-          <a href={`tel:${order.phone}`}><Phone size={13} /> {order.phone}</a>
-          <a href={whatsappUrl(order.phone, `أهلًا ${order.customer_name}، بخصوص طلبك رقم #${order.code} من مطعم الحاوي`)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> واتساب</a>
+          {order.phone && <a href={`tel:${order.phone}`}><Phone size={13} /> {order.phone}</a>}
+          {order.phone && <a href={whatsappUrl(order.phone, `أهلًا ${order.customer_name}، بخصوص طلبك رقم #${order.code} من مطعم الحاوي`)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> واتساب</a>}
           <span>{order.fulfillment_display}</span>
           {order.branch_name && <span>{order.branch_name}</span>}
           <span className={styles.orderTime}>{formatTime(order.created_at)}</span>

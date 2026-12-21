@@ -62,7 +62,8 @@ export const calculateCartTotals = (
   const isDelivery = fulfillmentType === 'delivery';
   const baseFee = zone ? Number(zone.fee || 0) : Number(settings.delivery_fee || 0);
   const deliveryFee = isDelivery && items.length > 0 ? baseFee : 0;
-  const minimumOrder = Number((isDelivery && zone?.minimum_order) || settings.minimum_order || 0);
+  // Ordering from a table has no minimum: the minimum exists to make delivery worth the trip.
+  const minimumOrder = fulfillmentType === 'dine_in' ? 0 : Number((isDelivery && zone?.minimum_order) || settings.minimum_order || 0);
   const remainingForMinimum = Math.max(0, minimumOrder - subtotal);
   const couponShortfall = coupon ? Math.max(0, Number(coupon.min_subtotal) - subtotal) : 0;
   const discount = coupon && !couponShortfall ? couponDiscount(coupon, subtotal) : 0;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Bike, Check, ChefHat, Flame, LogOut, Maximize, Minimize, ShoppingBag, TriangleAlert, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Bike, Check, ChefHat, Flame, LogOut, Maximize, Minimize, ShoppingBag, TriangleAlert, Undo2, UtensilsCrossed, Volume2, VolumeX, X } from 'lucide-react';
 import { ApiError, api } from '../../lib/api';
 import { errorMessage } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
@@ -57,6 +57,14 @@ export const applyAction = (board: KitchenBoard, ticket: KitchenTicket, action: 
 };
 
 function FulfillmentBadge({ ticket }: { ticket: KitchenTicket }) {
+  if (ticket.fulfillment_type === 'dine_in') {
+    return (
+      <span className={`${styles.badge} ${styles.badgeTable}`}>
+        <UtensilsCrossed size={16} aria-hidden="true" />
+        ترابيزة {ticket.table_label}{ticket.customer_first_name ? ` · ${ticket.customer_first_name}` : ''}
+      </span>
+    );
+  }
   if (ticket.fulfillment_type === 'pickup') {
     return (
       <span className={`${styles.badge} ${styles.badgePickup}`}>
@@ -399,7 +407,7 @@ export function DashboardKitchenPage() {
               <li key={ticket.order_number} className={styles.readyChip}>
                 <span className={styles.readyCode}>#{ticket.code}</span>
                 <span className={styles.readyMeta}>
-                  {ticket.fulfillment_type === 'pickup' ? `استلام${ticket.customer_first_name ? ` · ${ticket.customer_first_name}` : ''}` : 'دليفري'}
+                  {ticket.fulfillment_type === 'dine_in' ? `ترابيزة ${ticket.table_label}` : ticket.fulfillment_type === 'pickup' ? `استلام${ticket.customer_first_name ? ` · ${ticket.customer_first_name}` : ''}` : 'دليفري'}
                   {ticket.ready_at && ` · ${readyAgo(now, ticket.ready_at)}`}
                 </span>
                 <button type="button" className={styles.undo} disabled={busyId === ticket.order_number}

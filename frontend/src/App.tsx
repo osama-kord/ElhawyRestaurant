@@ -11,6 +11,7 @@ import { MenuPage } from './pages/MenuPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OffersPage } from './pages/OffersPage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
+import { TablePage } from './pages/TablePage';
 import { DashboardBranchesPage } from './pages/dashboard/BranchesPage';
 import { DashboardLayout } from './pages/dashboard/DashboardLayout';
 import { DashboardLoginPage } from './pages/dashboard/LoginPage';
@@ -25,6 +26,7 @@ import { RequireManager } from './pages/dashboard/RequireManager';
 import { DashboardStaffPage } from './pages/dashboard/StaffPage';
 import { DashboardActivityPage } from './pages/dashboard/ActivityPage';
 import { DashboardKitchenPage } from './pages/dashboard/KitchenScreenPage';
+import { DashboardTablesPage } from './pages/dashboard/TablesPage';
 
 export default function App() {
   return (
@@ -42,6 +44,7 @@ export default function App() {
               <Route path="stats" element={<DashboardStatsPage />} />
               <Route path="settings" element={<DashboardSettingsPage />} />
               <Route path="branches" element={<DashboardBranchesPage />} />
+              <Route path="tables" element={<DashboardTablesPage />} />
               <Route path="zones" element={<DashboardZonesPage />} />
               <Route path="coupons" element={<DashboardCouponsPage />} />
               <Route path="staff" element={<DashboardStaffPage />} />
@@ -61,6 +64,7 @@ export default function App() {
         <Route path="cart" element={<CartPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="order-success/:orderNumber" element={<OrderSuccessPage />} />
+        <Route path="t/:token" element={<TablePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

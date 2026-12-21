@@ -22,7 +22,7 @@ OG_SIZE = (1200, 630)
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 # Pages that must never appear in search results.
-PRIVATE_PREFIXES = ("cart", "checkout", "order-success", "dashboard")
+PRIVATE_PREFIXES = ("cart", "checkout", "order-success", "dashboard", "t")
 
 
 @dataclass

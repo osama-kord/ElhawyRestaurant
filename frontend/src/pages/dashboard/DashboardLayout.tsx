@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Bike, ChefHat, ClipboardList, History, LogOut, MapPin, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Bike, ChefHat, ClipboardList, History, LogOut, MapPin, QrCode, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { KITCHEN_PATH, ROLE_LABELS, isKitchenOnly, isManager } from './roles';
 import styles from './Dashboard.module.css';
@@ -14,6 +14,7 @@ const links = [
   { to: '/dashboard/coupons', label: 'الكوبونات', icon: TicketPercent, end: false, managers: true },
   { to: '/dashboard/zones', label: 'المناطق', icon: Bike, end: false, managers: true },
   { to: '/dashboard/branches', label: 'الفروع', icon: MapPin, end: false, managers: true },
+  { to: '/dashboard/tables', label: 'الترابيزات و QR', icon: QrCode, end: false, managers: true },
   { to: '/dashboard/staff', label: 'الموظفين', icon: Users, end: false, managers: true },
   { to: '/dashboard/activity', label: 'سجل الحركات', icon: History, end: false, managers: true },
   { to: '/dashboard/settings', label: 'الإعدادات', icon: Settings, end: false, managers: true },

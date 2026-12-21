@@ -4,6 +4,7 @@ import { calculateCartTotals, cartLineKey } from '../lib/utils';
 import type { AppliedCoupon, CartItem, DeliveryZone, FulfillmentType, Product, SelectedOption } from '../types';
 import { useToast } from './ToastContext';
 import { useLanguage } from './LanguageContext';
+import { readTableSession, writeTableSession, type TableSession } from '../lib/table';
 
 const CART_KEY = 'elhawy-cart-v2';
 const LEGACY_CART_KEY = 'elhawy-cart-v1';
@@ -50,15 +51,22 @@ interface CartContextValue {
   /** Promo code the customer applied; the server re-checks it when the order is placed. */
   coupon: AppliedCoupon | null;
   setCoupon: (coupon: AppliedCoupon | null) => void;
+  /** Set after scanning a table's QR code: orders go to that table (dine-in). */
+  table: TableSession | null;
+  setTable: (table: TableSession | null) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [storedItems, setStoredItems] = useState<CartItem[]>(readStoredItems);
-  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>(() => {
+  const [chosenFulfillment, setFulfillmentType] = useState<FulfillmentType>(() => {
     try { return localStorage.getItem(FULFILLMENT_KEY) === 'pickup' ? 'pickup' : 'delivery'; } catch { return 'delivery'; }
   });
+  const [table, setTableState] = useState<TableSession | null>(readTableSession);
+  const setTable = useCallback((next: TableSession | null) => { writeTableSession(next); setTableState(next); }, []);
+  // At a table everything is dine-in; leaving the table brings back the customer's own choice.
+  const fulfillmentType: FulfillmentType = table ? 'dine_in' : chosenFulfillment;
   const [zoneId, setDeliveryZoneId] = useState<number | null>(() => {
     try { const value = Number(localStorage.getItem(ZONE_KEY)); return Number.isInteger(value) && value > 0 ? value : null; } catch { return null; }
   });
@@ -94,8 +102,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(CART_KEY, JSON.stringify(items)); localStorage.removeItem(LEGACY_CART_KEY); } catch { /* Keep cart usable without storage. */ }
   }, [items]);
   useEffect(() => {
-    try { localStorage.setItem(FULFILLMENT_KEY, fulfillmentType); } catch { /* Ignore unavailable storage. */ }
-  }, [fulfillmentType]);
+    try { localStorage.setItem(FULFILLMENT_KEY, chosenFulfillment); } catch { /* Ignore unavailable storage. */ }
+  }, [chosenFulfillment]);
   useEffect(() => {
     try { if (zoneId) localStorage.setItem(ZONE_KEY, String(zoneId)); else localStorage.removeItem(ZONE_KEY); } catch { /* Ignore unavailable storage. */ }
   }, [zoneId]);
@@ -136,8 +144,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CartContextValue>(() => ({
     items, itemCount, fulfillmentType, setFulfillmentType, deliveryZone, setDeliveryZoneId, addItem, updateQuantity,
-    removeItem, clearCart, plainQuantity, totals, isProductsFallback: isFallback, addSignal, coupon, setCoupon,
-  }), [items, itemCount, fulfillmentType, deliveryZone, addItem, updateQuantity, removeItem, clearCart, plainQuantity, totals, isFallback, addSignal, coupon]);
+    removeItem, clearCart, plainQuantity, totals, isProductsFallback: isFallback, addSignal, coupon, setCoupon, table, setTable,
+  }), [items, itemCount, fulfillmentType, deliveryZone, addItem, updateQuantity, removeItem, clearCart, plainQuantity, totals, isFallback, addSignal, coupon, table, setTable]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bike, Info, ShieldCheck, ShoppingBag, Store, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bike, Info, ShieldCheck, ShoppingBag, Store, Trash2, UtensilsCrossed } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { OrderSummary } from '../components/OrderSummary';
@@ -19,8 +19,8 @@ import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function CartPage() {
   useDocumentMeta('السلة');
-  const { t } = useLanguage();
-  const { items, itemCount, fulfillmentType, setFulfillmentType, updateQuantity, removeItem, clearCart, totals, isProductsFallback, deliveryZone } = useCart();
+  const { t, language } = useLanguage();
+  const { table, items, itemCount, fulfillmentType, setFulfillmentType, updateQuantity, removeItem, clearCart, totals, isProductsFallback, deliveryZone } = useCart();
   const { data: settings } = useSettings();
   const { toast } = useToast();
   const allAvailable = items.every(isLineAvailable);
@@ -35,11 +35,17 @@ export function CartPage() {
         {!items.length ? <EmptyState icon={ShoppingBag} title={t('emptyCart')} text={t('emptyCartText')} action={<Link to="/menu" className="btn btnPrimary"><ArrowLeft size={17} />{t('continueShopping')}</Link>} /> : <div className={styles.layout}>
           <div className={styles.cartColumn}>
             <StoreClosedBanner /><div className={styles.cartTop}><div><Eyebrow ar="طلبك" en="ELHAWY ORDER" /><h2>{itemCount} {t('items')}</h2></div><button type="button" className={styles.clearButton} onClick={clear}><Trash2 size={16} />{t('clearCart')}</button></div>
+            {table ? (
+              <div className={styles.fulfillment}>
+                <div className={cx(styles.fulfillmentOption, styles.selected)}><span><UtensilsCrossed size={22} /></span><div><strong>{language === 'ar' ? `على ترابيزة ${table.label}` : `To table ${table.label}`}</strong><small>{table.branch_name} · {t('free')}</small></div><i /></div>
+              </div>
+            ) : (<>
             <div className={styles.fulfillment} role="radiogroup" aria-label={t('checkout')}>
               <button type="button" role="radio" aria-checked={fulfillmentType === 'delivery'} className={cx(styles.fulfillmentOption, fulfillmentType === 'delivery' && styles.selected)} onClick={() => setFulfillmentType('delivery')}><span><Bike size={22} /></span><div><strong>{t('delivery')}</strong><small>{t('deliveryFee')}: {deliveryFeeLabel}</small></div><i /></button>
               <button type="button" role="radio" aria-checked={fulfillmentType === 'pickup'} className={cx(styles.fulfillmentOption, fulfillmentType === 'pickup' && styles.selected)} onClick={() => setFulfillmentType('pickup')}><span><Store size={22} /></span><div><strong>{t('pickup')}</strong><small>{t('free')} · {t('chooseBranch')}</small></div><i /></button>
             </div>
             {fulfillmentType === 'delivery' && <DeliveryZonePicker id="cart-zone" />}
+            </>)}
             <div className={styles.items}>{items.map((item) => <article className={cx(styles.item, !isLineAvailable(item) && styles.itemUnavailable)} key={item.key}>
               <Link to={`/menu?search=${encodeURIComponent(item.product.name)}`} className={styles.image}><SmartImage src={item.product.image} alt={item.product.name} /></Link>
               <div className={styles.itemInfo}><span className={styles.category}>{item.product.category_name}</span><h3>{item.product.name}</h3>{item.options.length > 0 ? <p className={styles.options}>{item.options.map((option) => option.name).join(' · ')}</p> : <p>{item.product.description}</p>}{item.note && <span className={styles.note}><Info size={12} />{item.note}</span>}{!isLineAvailable(item) && <span className={styles.unavailable}>{t('unavailable')}</span>}</div>

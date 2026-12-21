@@ -29,6 +29,8 @@ FIELD_LABELS = {
     "code": "الكود", "kind": "النوع", "value": "القيمة", "max_discount": "أقصى خصم",
     "min_subtotal": "أقل طلب", "starts_at": "يبدأ", "ends_at": "ينتهي", "max_uses": "عدد الاستخدامات",
     "max_uses_per_phone": "لكل رقم", "fee": "رسوم التوصيل", "extra_minutes": "وقت إضافي",
+    # tables
+    "label": "الرقم", "branch": "الفرع",
     # staff
     "role": "الصلاحية", "password": "كلمة السر", "username": "اسم الدخول",
 }

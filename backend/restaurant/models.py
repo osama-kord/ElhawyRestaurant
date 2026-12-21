@@ -417,10 +417,41 @@ class Coupon(models.Model):
         super().save(*args, **kwargs)
 
 
+def new_table_token() -> str:
+    return secrets.token_urlsafe(9)
+
+
+class DiningTable(models.Model):
+    """A table in a branch. Its QR code opens the menu and orders straight to it."""
+
+    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name="tables")
+    label = models.CharField(max_length=30, validators=[validate_non_blank])
+    # The secret in the QR link; rotating it retires printed codes that walked off.
+    token = models.CharField(max_length=32, unique=True, default=new_table_token, editable=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "ترابيزة"
+        verbose_name_plural = "الترابيزات"
+        ordering = ["branch__order", "branch_id", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["branch", "label"], name="table_unique_label_per_branch"),
+        ]
+
+    def __str__(self) -> str:
+        return f"ترابيزة {self.label} - {self.branch.name}"
+
+    def save(self, *args, **kwargs):
+        self.label = self.label.strip()
+        super().save(*args, **kwargs)
+
+
 class Order(models.Model):
     FULFILLMENT_CHOICES = (
         ("delivery", "توصيل"),
         ("pickup", "استلام من الفرع"),
+        ("dine_in", "في المطعم"),
     )
     PAYMENT_CHOICES = (
         ("cash", "نقدًا"),
@@ -455,7 +486,8 @@ class Order(models.Model):
     customer_name = models.CharField(
         max_length=80, validators=[ARABIC_NAME, validate_non_blank]
     )
-    phone = models.CharField(max_length=20, validators=[validate_phone])
+    # Optional only for orders placed from a table.
+    phone = models.CharField(max_length=20, blank=True, validators=[validate_phone])
     email = models.EmailField(blank=True)
     address = models.CharField(max_length=250, blank=True)
     area = models.CharField(max_length=100, blank=True)
@@ -468,6 +500,11 @@ class Order(models.Model):
         DeliveryZone, on_delete=models.SET_NULL, blank=True, null=True,
         related_name="orders",
     )
+    table = models.ForeignKey(
+        DiningTable, on_delete=models.SET_NULL, blank=True, null=True, related_name="orders"
+    )
+    # Kept so old orders still say which table after the table is renamed or deleted.
+    table_label = models.CharField(max_length=30, blank=True)
     coupon = models.ForeignKey(
         Coupon, on_delete=models.SET_NULL, blank=True, null=True, related_name="orders"
     )
@@ -528,7 +565,7 @@ class Order(models.Model):
                 name="order_discount_within_subtotal",
             ),
             models.CheckConstraint(
-                condition=models.Q(fulfillment_type__in=["delivery", "pickup"]),
+                condition=models.Q(fulfillment_type__in=["delivery", "pickup", "dine_in"]),
                 name="order_valid_fulfillment",
             ),
             models.CheckConstraint(
@@ -573,6 +610,10 @@ class Order(models.Model):
                 raise ValidationError({"area": "المنطقة مطلوبة لخدمة التوصيل."})
         elif self.fulfillment_type == "pickup" and self.branch_id is None:
             raise ValidationError({"branch": "اختر فرعًا لاستلام الطلب."})
+        elif self.fulfillment_type == "dine_in" and self.branch_id is None:
+            raise ValidationError({"branch": "طلبات الترابيزات لازم تكون على فرع."})
+        if self.fulfillment_type != "dine_in" and not self.phone.strip():
+            raise ValidationError({"phone": "رقم الهاتف مطلوب."})
         if self.total != self.subtotal - self.discount + self.delivery_fee:
             raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي الأصناف ناقص الخصم زائد التوصيل."})
 
@@ -817,6 +858,7 @@ class ActivityLog(models.Model):
         ("staff", "موظف"),
         ("auth", "دخول"),
         ("report", "تقرير"),
+        ("table", "ترابيزة"),
     )
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)

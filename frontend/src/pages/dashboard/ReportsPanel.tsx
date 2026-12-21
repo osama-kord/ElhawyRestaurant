@@ -89,7 +89,7 @@ function DailySummaryCard() {
                 {change >= 0 ? 'أعلى' : 'أقل'} بـ {Math.abs(change)}% من نفس اليوم الأسبوع اللي فات ({formatPrice(summary.last_week_revenue)})
               </li>
             )}
-            {summary.orders > 0 && <li>توصيل {summary.delivery} · استلام {summary.pickup}{Number(summary.discounts) > 0 ? ` · خصومات ${formatPrice(summary.discounts)}` : ''}</li>}
+            {summary.orders > 0 && <li>توصيل {summary.delivery} · استلام {summary.pickup}{summary.dine_in ? ` · في المطعم ${summary.dine_in}` : ''}{Number(summary.discounts) > 0 ? ` · خصومات ${formatPrice(summary.discounts)}` : ''}</li>}
             {summary.busiest_hour !== null && <li>أكتر ساعة فيها طلبات: {hourText(summary.busiest_hour)}</li>}
             {summary.top.length > 0 && <li>الأكثر طلبًا: {summary.top.map((item) => `${item.name} (${item.quantity})`).join('، ')}</li>}
           </ul>

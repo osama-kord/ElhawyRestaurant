@@ -127,7 +127,7 @@ export interface CartItem {
   options: SelectedOption[];
 }
 
-export type FulfillmentType = 'delivery' | 'pickup';
+export type FulfillmentType = 'delivery' | 'pickup' | 'dine_in';
 export type PaymentMethod = 'cash' | 'card_on_delivery' | 'paymob';
 export type PaymentStatus = 'not_required' | 'pending' | 'paid' | 'failed' | 'refunded';
 
@@ -142,6 +142,8 @@ export interface OrderPayload {
   delivery_zone?: number | null;
   fulfillment_type: FulfillmentType;
   payment_method: PaymentMethod;
+  /** The scanned table's secret; makes this a dine-in order at that table. */
+  table_token?: string;
   items: Array<{ product_id: number; quantity: number; option_ids: number[] }>;
   coupon_code?: string;
 }
@@ -208,7 +210,7 @@ export interface OrderResponse {
   status: string;
   payment_method?: PaymentMethod;
   payment_status?: PaymentStatus;
-  fulfillment_type?: 'delivery' | 'pickup';
+  fulfillment_type?: FulfillmentType;
   total: number | string;
   subtotal?: number | string;
   delivery_fee?: number | string;
@@ -220,6 +222,7 @@ export interface OrderResponse {
   items: OrderItem[];
   created_at?: string;
   kitchen_ready_at?: string | null;
+  table_label?: string;
 }
 
 export type Language = 'ar' | 'en';
@@ -316,6 +319,8 @@ export interface ManageOrder {
   created_at: string;
   /** Set when the kitchen screen marks the order as cooked. */
   kitchen_ready_at?: string | null;
+  /** For dine-in orders: the table it goes to. */
+  table_label?: string;
   items: OrderItem[];
 }
 
@@ -426,6 +431,7 @@ export interface DailySummary {
   avg_order: string;
   delivery: number;
   pickup: number;
+  dine_in?: number;
   discounts: string;
   top: Array<{ name: string; quantity: number; revenue: string }>;
   last_week_revenue: string;
@@ -440,8 +446,10 @@ export interface KitchenTicket {
   status: OrderStatus;
   fulfillment_type: FulfillmentType;
   branch_name: string | null;
-  /** Only for pickup orders, so the counter can call the customer by name. */
+  /** For pickup and dine-in orders, so staff can call the customer by name. */
   customer_first_name: string;
+  /** For dine-in orders. */
+  table_label?: string;
   notes: string;
   created_at: string;
   confirmed_at: string | null;
@@ -462,3 +470,17 @@ export interface KitchenBoard {
 }
 
 export type KitchenAction = 'start' | 'ready' | 'undo-ready';
+
+export interface TableInfo {
+  token: string;
+  label: string;
+  branch: number;
+  branch_name: string;
+}
+
+export interface ManageTable extends TableInfo {
+  id: number;
+  is_active: boolean;
+  order_count: number;
+  created_at: string;
+}

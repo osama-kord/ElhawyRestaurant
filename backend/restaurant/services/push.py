@@ -135,7 +135,7 @@ def messages_for(order: Order, event: str) -> list[tuple[PushSubscription, dict]
         }
         out += [(sub, payload) for sub in order.push_subscriptions.filter(audience="customer")]
     if event in STAFF_EVENTS and not (event == "created" and order.payment_method == "paymob"):
-        kind = "توصيل" if order.fulfillment_type == "delivery" else "استلام من الفرع"
+        kind = {"delivery": "توصيل", "dine_in": f"ترابيزة {order.table_label}"}.get(order.fulfillment_type, "استلام من الفرع")
         payload = {
             "title": f"طلب جديد #{order.code} 🔔",
             "body": f"{order.customer_name} · {_money(order)} · {kind}",

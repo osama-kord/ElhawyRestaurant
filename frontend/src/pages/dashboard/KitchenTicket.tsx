@@ -40,7 +40,8 @@ export function KitchenTicket({ order, onDone }: { order: ManageOrder; onDone: (
       </ul>
       {order.notes && <p className={styles.notes}>ملاحظات: {order.notes}</p>}
       <section>
-        <div>{order.customer_name} — <bdi>{order.phone}</bdi></div>
+        {order.table_label && <div><strong>ترابيزة {order.table_label}</strong></div>}
+        <div>{order.customer_name}{order.phone && <> — <bdi>{order.phone}</bdi></>}</div>
         {order.fulfillment_type === 'delivery' && <div>{order.area} — {order.address}</div>}
       </section>
       <footer>

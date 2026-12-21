@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Banknote, Bike, Check, CreditCard, LoaderCircle, LockKeyhole, MapPin, ShoppingBag, Store, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Banknote, Bike, Check, CreditCard, LoaderCircle, LockKeyhole, MapPin, ShoppingBag, Store, UserRound, UtensilsCrossed } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { OrderSummary } from '../components/OrderSummary';
@@ -37,7 +37,7 @@ export function CheckoutPage() {
   useDocumentMeta('إتمام الطلب');
   const { t, language } = useLanguage();
   const navigate = useNavigate();
-  const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart, deliveryZone, coupon, setCoupon } = useCart();
+  const { table, items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart, deliveryZone, coupon, setCoupon } = useCart();
   const queryClient = useQueryClient();
   const { data: branches } = useBranches();
   const { data: settings } = useSettings();
@@ -66,9 +66,13 @@ export function CheckoutPage() {
     const next: Partial<Record<keyof CheckoutFields, string>> = {};
     if (fields.customer_name.trim().length < 2) next.customer_name = t('required');
     const phone = normalizePhone(fields.phone);
-    if (phone.length < 10 || phone.length > 15) next.phone = t('invalidPhone');
+    // At a table the phone is optional, unless paying online.
+    const phoneNeeded = !table || payment === 'paymob' || phone.length > 0;
+    if (phoneNeeded && (phone.length < 10 || phone.length > 15)) next.phone = t('invalidPhone');
     if (fields.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())) next.email = t('invalidEmail');
-    if (fulfillmentType === 'delivery') {
+    if (table) {
+      // The table decides the branch.
+    } else if (fulfillmentType === 'delivery') {
       if (fields.address.trim().length < 5) next.address = t('deliveryAddressRequired');
       if (!usesZones && !fields.area.trim()) next.area = t('deliveryAddressRequired');
     } else if (!fields.branch) next.branch = t('branchRequired');
@@ -109,8 +113,9 @@ export function CheckoutPage() {
         address: fulfillmentType === 'delivery' ? fields.address.trim() : '',
         area: fulfillmentType === 'delivery' ? (usesZones ? (deliveryZone?.name ?? '') : fields.area.trim()) : '',
         delivery_zone: fulfillmentType === 'delivery' && deliveryZone ? deliveryZone.id : null,
-        branch: fields.branch ? Number(fields.branch) : null,
+        branch: table ? table.branch : fields.branch ? Number(fields.branch) : null,
         fulfillment_type: fulfillmentType,
+        ...(table ? { table_token: table.token } : {}),
         payment_method: payment,
         notes,
         items: items.map((item) => ({ product_id: item.product.id, quantity: item.quantity, option_ids: item.options.map((option) => option.id) })),
@@ -160,21 +165,25 @@ export function CheckoutPage() {
           <div className={styles.formColumn}>
             <section className={styles.formSection}><div className={styles.sectionTitle}><span><UserRound size={20} /></span><div><h2>{t('contactInfo')}</h2><p>{language === 'ar' ? 'هنستخدم البيانات دي لتأكيد الطلب والتواصل معاك.' : 'We will use these details to confirm and deliver your order.'}</p></div></div><div className="formGrid">
               <div className="field full"><label htmlFor="checkout-name">{t('name')}</label><input id="checkout-name" value={fields.customer_name} onChange={(event) => setField('customer_name', event.target.value)} autoComplete="name" placeholder={t('contactNamePlaceholder')} aria-invalid={Boolean(errors.customer_name)} aria-describedby={errors.customer_name ? 'checkout-name-error' : undefined} />{errors.customer_name && <span className="fieldError" id="checkout-name-error">{errors.customer_name}</span>}</div>
-              <div className="field"><label htmlFor="checkout-phone">{t('phone')}</label><input id="checkout-phone" type="tel" inputMode="tel" dir="ltr" value={fields.phone} onChange={(event) => setField('phone', event.target.value)} autoComplete="tel" placeholder="01xxxxxxxxx" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'checkout-phone-error' : undefined} />{errors.phone && <span className="fieldError" id="checkout-phone-error">{errors.phone}</span>}</div>
+              <div className="field"><label htmlFor="checkout-phone">{t('phone')}{table && payment !== 'paymob' && <> <small className="textMuted">({language === 'ar' ? 'اختياري' : 'optional'})</small></>}</label><input id="checkout-phone" type="tel" inputMode="tel" dir="ltr" value={fields.phone} onChange={(event) => setField('phone', event.target.value)} autoComplete="tel" placeholder="01xxxxxxxxx" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'checkout-phone-error' : undefined} />{errors.phone && <span className="fieldError" id="checkout-phone-error">{errors.phone}</span>}</div>
               <div className="field"><label htmlFor="checkout-email">{t('email')} <small className="textMuted">({language === 'ar' ? 'اختياري' : 'optional'})</small></label><input id="checkout-email" type="email" dir="ltr" value={fields.email} onChange={(event) => setField('email', event.target.value)} autoComplete="email" placeholder="name@example.com" aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'checkout-email-error' : undefined} />{errors.email && <span className="fieldError" id="checkout-email-error">{errors.email}</span>}</div>
             </div></section>
 
+            {table ? (
+            <section className={styles.formSection}><div className={styles.sectionTitle}><span><UtensilsCrossed size={20} /></span><div><h2>{language === 'ar' ? `الطلب على ترابيزة ${table.label}` : `Order to table ${table.label}`}</h2><p>{language === 'ar' ? `${table.branch_name} · الطلب هيدخل المطبخ على طول ويوصلك على الترابيزة.` : `${table.branch_name} · it goes straight to the kitchen and comes to your table.`}</p></div></div></section>
+            ) : (
             <section className={styles.formSection}><div className={styles.sectionTitle}><span><Bike size={20} /></span><div><h2>{language === 'ar' ? 'طريقة الاستلام' : 'Fulfilment'}</h2><p>{language === 'ar' ? 'اختار التوصيل أو الاستلام من أقرب فرع.' : 'Choose delivery or pickup from your nearest branch.'}</p></div></div><div className={styles.fulfillment} role="radiogroup" aria-label={language === 'ar' ? 'طريقة الاستلام' : 'Fulfilment'}>
               <button type="button" role="radio" aria-checked={fulfillmentType === 'delivery'} className={cx(styles.choice, fulfillmentType === 'delivery' && styles.selected)} onClick={() => setFulfillmentType('delivery')}><Bike size={23} /><strong>{t('delivery')}</strong><small>{language === 'ar' ? 'طلبك يوصلك سخن' : 'Hot at your door'}</small><i>{fulfillmentType === 'delivery' && <Check size={12} />}</i></button>
               <button type="button" role="radio" aria-checked={fulfillmentType === 'pickup'} className={cx(styles.choice, fulfillmentType === 'pickup' && styles.selected)} onClick={() => setFulfillmentType('pickup')}><Store size={23} /><strong>{t('pickup')}</strong><small>{language === 'ar' ? 'من غير رسوم توصيل' : 'No delivery fee'}</small><i>{fulfillmentType === 'pickup' && <Check size={12} />}</i></button>
             </div>
             {fulfillmentType === 'delivery' ? <div className="formGrid"><div className="field full"><label htmlFor="checkout-address">{t('address')}</label><input id="checkout-address" value={fields.address} onChange={(event) => setField('address', event.target.value)} autoComplete="street-address" placeholder={language === 'ar' ? 'الشارع، رقم العقار، الدور' : 'Street, building and floor'} aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'checkout-address-error' : undefined} />{errors.address && <span className="fieldError" id="checkout-address-error">{errors.address}</span>}</div>{usesZones ? <div className="full"><DeliveryZonePicker id="checkout-zone" error={zoneError} /></div> : <div className="field full"><label htmlFor="checkout-area">{t('area')}</label><input id="checkout-area" value={fields.area} onChange={(event) => setField('area', event.target.value)} autoComplete="address-level2" placeholder={language === 'ar' ? 'مثال: مدينة نصر' : 'e.g. Nasr City'} aria-invalid={Boolean(errors.area)} aria-describedby={errors.area ? 'checkout-area-error' : undefined} />{errors.area && <span className="fieldError" id="checkout-area-error">{errors.area}</span>}</div>}</div> : <div className="field"><label htmlFor="checkout-branch">{t('branch')}</label><select id="checkout-branch" value={fields.branch} onChange={(event) => setField('branch', event.target.value)} aria-invalid={Boolean(errors.branch)} aria-describedby={errors.branch ? 'checkout-branch-error' : undefined}><option value="">{t('chooseBranch')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>{errors.branch && <span className="fieldError" id="checkout-branch-error">{errors.branch}</span>}</div>}
             </section>
+            )}
 
             <section className={styles.formSection}><div className={styles.sectionTitle}><span><CreditCard size={20} /></span><div><h2>{t('payment')}</h2><p>{onlinePayment ? (language === 'ar' ? 'اختار الدفع أونلاين بأمان أو عند الاستلام.' : 'Pay securely online or choose payment on arrival.') : (language === 'ar' ? 'ادفع براحتك عند الاستلام.' : 'Pay when your order arrives.')}</p></div></div><div className={styles.payments} role="radiogroup" aria-label={t('payment')}>
               {onlinePayment && <button type="button" role="radio" aria-checked={payment === 'paymob'} className={cx(styles.payment, payment === 'paymob' && styles.selected)} onClick={() => setPayment('paymob')}><CreditCard size={23} /><span><strong>{t('onlinePayment')}</strong><small>{language === 'ar' ? 'كارت أو محفظة إلكترونية عبر Paymob' : 'Card or mobile wallet through Paymob'}</small></span><i>{payment === 'paymob' && <Check size={12} />}</i></button>}
-              <button type="button" role="radio" aria-checked={payment === 'cash'} className={cx(styles.payment, payment === 'cash' && styles.selected)} onClick={() => setPayment('cash')}><Banknote size={23} /><span><strong>{t('cash')}</strong><small>{language === 'ar' ? 'ادفع نقدًا للمندوب أو الفرع' : 'Pay the driver or branch'}</small></span><i>{payment === 'cash' && <Check size={12} />}</i></button>
-              <button type="button" role="radio" aria-checked={payment === 'card_on_delivery'} className={cx(styles.payment, payment === 'card_on_delivery' && styles.selected)} onClick={() => setPayment('card_on_delivery')}><CreditCard size={23} /><span><strong>{t('cardOnDelivery')}</strong><small>{language === 'ar' ? 'ادفع بكارتك عند الاستلام' : 'Use your card on arrival'}</small></span><i>{payment === 'card_on_delivery' && <Check size={12} />}</i></button>
+              <button type="button" role="radio" aria-checked={payment === 'cash'} className={cx(styles.payment, payment === 'cash' && styles.selected)} onClick={() => setPayment('cash')}><Banknote size={23} /><span><strong>{t('cash')}</strong><small>{table ? (language === 'ar' ? 'ادفع كاش في المطعم' : 'Pay cash at the restaurant') : language === 'ar' ? 'ادفع نقدًا للمندوب أو الفرع' : 'Pay the driver or branch'}</small></span><i>{payment === 'cash' && <Check size={12} />}</i></button>
+              <button type="button" role="radio" aria-checked={payment === 'card_on_delivery'} className={cx(styles.payment, payment === 'card_on_delivery' && styles.selected)} onClick={() => setPayment('card_on_delivery')}><CreditCard size={23} /><span><strong>{t('cardOnDelivery')}</strong><small>{table ? (language === 'ar' ? 'ادفع بكارتك في المطعم' : 'Pay by card at the restaurant') : language === 'ar' ? 'ادفع بكارتك عند الاستلام' : 'Use your card on arrival'}</small></span><i>{payment === 'card_on_delivery' && <Check size={12} />}</i></button>
             </div><div className="field" style={{ marginTop: '1.1rem' }}><label htmlFor="checkout-notes">{t('notes')} <small className="textMuted">({language === 'ar' ? 'اختياري' : 'optional'})</small></label><textarea id="checkout-notes" value={fields.notes} onChange={(event) => setField('notes', event.target.value)} placeholder={t('notesPlaceholder')} maxLength={500} /></div></section>
           </div>
 

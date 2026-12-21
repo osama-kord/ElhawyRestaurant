@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, ChefHat, Clock3, CreditCard, Flame, LoaderCircle, MessageCircle, PackageCheck, Phone, ReceiptText, RotateCcw, Truck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, ChefHat, Clock3, CreditCard, Flame, LoaderCircle, MessageCircle, PackageCheck, Phone, ReceiptText, RotateCcw, Truck, UtensilsCrossed } from 'lucide-react';
 import { ErrorState } from '../components/ErrorState';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -47,12 +47,13 @@ export function OrderSuccessPage() {
   };
   const orderStatus = String(order.status || 'pending').toLowerCase();
   // Pickup orders stay "preparing" until handed over; the kitchen screen's "ready" tells the customer to come.
-  const pickupReady = order.fulfillment_type === 'pickup' && orderStatus === 'preparing' && Boolean(order.kitchen_ready_at);
+  const dineIn = order.fulfillment_type === 'dine_in';
+  const pickupReady = (order.fulfillment_type === 'pickup' || dineIn) && orderStatus === 'preparing' && Boolean(order.kitchen_ready_at);
   const rawStatus = pickupReady ? 'ready' : orderStatus;
   const statusLabels: Record<string, { ar: string; en: string }> = {
     pending: { ar: 'تم استلام الطلب', en: 'Order received' }, confirmed: { ar: 'تم تأكيد الطلب', en: 'Confirmed' },
     preparing: { ar: 'جاري التحضير على النار', en: 'On the grill' },
-    ready: order.fulfillment_type === 'pickup' ? { ar: 'طلبك جاهز للاستلام 🎉', en: 'Ready for pickup' } : { ar: 'طلبك جاهز', en: 'Ready' },
+    ready: dineIn ? { ar: 'طلبك جاهز وجايلك على الترابيزة 🎉', en: 'Ready, coming to your table' } : order.fulfillment_type === 'pickup' ? { ar: 'طلبك جاهز للاستلام 🎉', en: 'Ready for pickup' } : { ar: 'طلبك جاهز', en: 'Ready' },
     out_for_delivery: { ar: 'في الطريق إليك', en: 'On the way' },
     on_the_way: { ar: 'في الطريق إليك', en: 'On the way' },
     delivered: { ar: 'تم التسليم، بالهناء', en: 'Delivered' },
@@ -65,8 +66,8 @@ export function OrderSuccessPage() {
   const timeline = [
     { key: 'pending', icon: ReceiptText, ar: 'استلام الطلب', en: 'Order received' },
     { key: 'preparing', icon: ChefHat, ar: 'التحضير', en: 'Preparing' },
-    { key: 'on_the_way', icon: Truck, ar: order.fulfillment_type === 'pickup' ? 'جاهز للاستلام' : 'التوصيل', en: order.fulfillment_type === 'pickup' ? 'Ready for pickup' : 'Delivery' },
-    { key: 'completed', icon: PackageCheck, ar: order.fulfillment_type === 'pickup' ? 'تم الاستلام' : 'تم التسليم', en: order.fulfillment_type === 'pickup' ? 'Picked up' : 'Delivered' },
+    { key: 'on_the_way', icon: order.fulfillment_type === 'delivery' ? Truck : Check, ar: dineIn ? 'جاهز' : order.fulfillment_type === 'pickup' ? 'جاهز للاستلام' : 'التوصيل', en: dineIn ? 'Ready' : order.fulfillment_type === 'pickup' ? 'Ready for pickup' : 'Delivery' },
+    { key: 'completed', icon: PackageCheck, ar: dineIn ? 'على الترابيزة، بالهنا' : order.fulfillment_type === 'pickup' ? 'تم الاستلام' : 'تم التسليم', en: dineIn ? 'Served, enjoy' : order.fulfillment_type === 'pickup' ? 'Picked up' : 'Delivered' },
   ];
   const stepStatuses: Record<string, string[]> = { pending: ['pending', 'confirmed'], preparing: ['preparing'], on_the_way: ['on_the_way'], completed: ['completed'] };
   const locale = language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
@@ -88,7 +89,8 @@ export function OrderSuccessPage() {
         {paymentIssue ? <Eyebrow ar="الدفع الآمن" en="ELHAWY SECURE PAYMENT" /> : <Eyebrow ar="طلبك اتأكد" en="ELHAWY ORDER CONFIRMED" />}
         <h1>{paymentIssue ? paymentStatus === 'failed' ? t('paymentFailedTitle') : t('paymentPendingTitle') : t('orderSuccess')}</h1><p>{paymentIssue ? paymentStatus === 'failed' ? t('paymentFailedText') : t('paymentPendingText') : t('orderSuccessText')}</p>
         <div className={styles.orderMeta}><div><small>{t('orderNumber')}</small><strong dir="ltr" className={styles.orderCode}>#{displayCode}</strong></div><i /><div><small>{t('status')}</small><strong className={rawStatus === 'cancelled' ? styles.cancelled : ''}>{language === 'ar' ? status.ar : status.en}</strong></div><i /><div><small>{t('total')}</small><strong>{formatPrice(order.total, settings.currency)}</strong></div></div>
-        {etaAt && <div className={styles.eta}><Clock3 size={18} /><span>{order.fulfillment_type === 'pickup' ? (language === 'ar' ? 'هيكون جاهز للاستلام حوالي' : 'Ready for pickup around') : (language === 'ar' ? 'متوقع يوصلك حوالي' : 'Expected at your door around')} <b>{formatClock(etaAt)}</b> <small>({language === 'ar' ? `خلال ~${order.eta_minutes} دقيقة` : `~${order.eta_minutes} min`})</small></span></div>}
+        {dineIn && order.table_label && <div className={styles.eta}><UtensilsCrossed size={18} /><span>{language === 'ar' ? <>الطلب على <b>ترابيزة {order.table_label}</b>{order.branch_name ? ` · ${order.branch_name}` : ''}</> : <>Order for <b>table {order.table_label}</b>{order.branch_name ? ` · ${order.branch_name}` : ''}</>}</span></div>}
+        {etaAt && <div className={styles.eta}><Clock3 size={18} /><span>{dineIn ? (language === 'ar' ? 'هيوصلك على الترابيزة حوالي' : 'At your table around') : order.fulfillment_type === 'pickup' ? (language === 'ar' ? 'هيكون جاهز للاستلام حوالي' : 'Ready for pickup around') : (language === 'ar' ? 'متوقع يوصلك حوالي' : 'Expected at your door around')} <b>{formatClock(etaAt)}</b> <small>({language === 'ar' ? `خلال ~${order.eta_minutes} دقيقة` : `~${order.eta_minutes} min`})</small></span></div>}
         {query.isError && <div className={styles.trackingWarning}><RotateCcw size={15} />{language === 'ar' ? 'تعذر تحديث الحالة الآن. بنعرض آخر بيانات وصلت.' : 'Status could not be refreshed. Showing the last update.'}<button type="button" onClick={() => query.refetch()}>{t('retry')}</button></div>}
       </div>
 

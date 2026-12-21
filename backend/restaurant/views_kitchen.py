@@ -54,7 +54,8 @@ def kitchen_ticket(order: Order) -> dict:
         "fulfillment_type": order.fulfillment_type,
         "branch_name": order.branch.name if order.branch else None,
         # Pickup orders are called out by name at the counter; delivery needs no name here.
-        "customer_first_name": first_name if order.fulfillment_type == "pickup" else "",
+        "customer_first_name": first_name if order.fulfillment_type in ("pickup", "dine_in") else "",
+        "table_label": order.table_label,
         "notes": order.notes,
         "created_at": order.created_at.isoformat(),
         "confirmed_at": _event_time(order, "confirmed") or order.created_at.isoformat(),

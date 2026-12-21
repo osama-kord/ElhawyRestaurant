@@ -20,14 +20,14 @@ export function OrderSummary({ showItems = false, showCheckoutLink = false, disa
       <dl className={styles.totals}>
         <div><dt>{t('subtotal')}</dt><dd>{formatPrice(totals.subtotal, settings.currency)}</dd></div>
         {totals.discount > 0 && <div className={styles.discount}><dt>{language === 'ar' ? 'خصم' : 'Discount'} {coupon && <bdi dir="ltr">({coupon.code})</bdi>}</dt><dd>− {formatPrice(totals.discount, settings.currency)}</dd></div>}
-        <div><dt>{t('deliveryFee')}</dt><dd className={totals.deliveryFee === 0 ? styles.free : ''}>{totals.deliveryFee === 0 ? t('free') : formatPrice(totals.deliveryFee, settings.currency)}</dd></div>
+        {fulfillmentType !== 'dine_in' && <div><dt>{t('deliveryFee')}</dt><dd className={totals.deliveryFee === 0 ? styles.free : ''}>{totals.deliveryFee === 0 ? t('free') : formatPrice(totals.deliveryFee, settings.currency)}</dd></div>}
         <div className={styles.grandTotal}><dt>{t('total')}</dt><dd>{formatPrice(totals.total, settings.currency)}</dd></div>
       </dl>
       {showCoupon && <CouponField />}
-      {!totals.meetsMinimum ? <div className={styles.minimum}><Info size={16} /><p>{t('minOrderError')}<strong>{formatPrice(totals.remainingForMinimum, settings.currency)}</strong></p></div> : <div className={styles.minimumMet}><span>✓</span>{t('minimumOrder')}: {formatPrice(totals.minimumOrder, settings.currency)}</div>}
+      {fulfillmentType === 'dine_in' ? null : !totals.meetsMinimum ? <div className={styles.minimum}><Info size={16} /><p>{t('minOrderError')}<strong>{formatPrice(totals.remainingForMinimum, settings.currency)}</strong></p></div> : <div className={styles.minimumMet}><span>✓</span>{t('minimumOrder')}: {formatPrice(totals.minimumOrder, settings.currency)}</div>}
       {showCheckoutLink && <Link to="/checkout" aria-disabled={disabled} onClick={(event) => { if (disabled) event.preventDefault(); }} className={`btn btnPrimary btnBlock ${styles.checkout}`}><ShoppingBag size={17} />{t('checkout')}<ArrowLeft size={17} /></Link>}
       {footer && <div className={styles.footer}>{footer}</div>}
-      <p className={styles.taxNote}>{t('securePayment')} · {fulfillmentType === 'delivery' ? t('delivery') : t('pickup')}</p>
+      <p className={styles.taxNote}>{t('securePayment')} · {fulfillmentType === 'delivery' ? t('delivery') : fulfillmentType === 'dine_in' ? (language === 'ar' ? 'في المطعم' : 'Dine-in') : t('pickup')}</p>
     </aside>
   );
 }

@@ -4,6 +4,7 @@ from collections import OrderedDict
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 
@@ -12,6 +13,7 @@ from .models import (
     Category,
     Coupon,
     DeliveryZone,
+    DiningTable,
     Order,
     OrderItem,
     OrderStatusEvent,
@@ -234,10 +236,12 @@ class OrderCreateSerializer(serializers.Serializer):
         max_length=80, min_length=2, validators=[ARABIC_NAME],
         error_messages={"required": "اسم العميل مطلوب."},
     )
+    # Required except for orders placed from a table (checked in validate()).
     phone = serializers.CharField(
-        max_length=20, validators=[validate_phone],
-        error_messages={"required": "رقم الهاتف مطلوب."},
+        max_length=20, required=False, allow_blank=True, default="",
     )
+    # The secret from a table's QR code; makes this a dine-in order at that table.
+    table_token = serializers.CharField(required=False, allow_blank=True, max_length=32, write_only=True)
     email = serializers.EmailField(
         required=False, allow_blank=True, max_length=120,
         error_messages={"invalid": "أدخل بريدًا إلكترونيًا صحيحًا."},
@@ -270,7 +274,7 @@ class OrderCreateSerializer(serializers.Serializer):
     )
     fulfillment_type = serializers.ChoiceField(
         choices=Order.FULFILLMENT_CHOICES, default="delivery",
-        error_messages={"invalid_choice": "اختر التوصيل أو الاستلام من الفرع."},
+        error_messages={"invalid_choice": "اختر التوصيل أو الاستلام من الفرع أو الطلب من الترابيزة."},
     )
     payment_method = serializers.ChoiceField(
         choices=Order.PAYMENT_CHOICES, default="cash",
@@ -299,7 +303,13 @@ class OrderCreateSerializer(serializers.Serializer):
         return value
 
     def validate_phone(self, value: str) -> str:
-        return normalize_phone(value)
+        value = normalize_phone(value)
+        if value:
+            try:
+                validate_phone(value)
+            except DjangoValidationError as error:
+                raise serializers.ValidationError(error.messages)
+        return value
 
     def validate_address(self, value: str) -> str:
         return value.strip()
@@ -318,9 +328,31 @@ class OrderCreateSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs: dict) -> dict:
+        token = attrs.pop("table_token", "").strip()
+        if token:
+            attrs["fulfillment_type"] = "dine_in"
         fulfillment_type = attrs.get("fulfillment_type", "delivery")
         zone = attrs.get("delivery_zone")
-        if fulfillment_type == "delivery":
+        if fulfillment_type != "dine_in" and not attrs.get("phone"):
+            raise serializers.ValidationError({"phone": "رقم الهاتف مطلوب."})
+        if attrs.get("payment_method") == "paymob" and not attrs.get("phone"):
+            raise serializers.ValidationError({"phone": "اكتب رقم موبايلك عشان الدفع أونلاين."})
+        if fulfillment_type == "dine_in":
+            table = (
+                DiningTable.objects.select_related("branch")
+                .filter(token=token, is_active=True, branch__is_active=True).first()
+                if token else None
+            )
+            if table is None:
+                raise serializers.ValidationError({
+                    "table_token": "كود الترابيزة ده مش شغال. امسح الكود اللي على الترابيزة تاني أو اسأل الجرسون."
+                })
+            attrs["table"] = table
+            attrs["branch"] = table.branch
+            attrs["address"] = ""
+            attrs["area"] = ""
+            attrs["delivery_zone"] = None
+        elif fulfillment_type == "delivery":
             zones_enabled = DeliveryZone.objects.filter(is_active=True).exists()
             if zones_enabled and zone is None:
                 raise serializers.ValidationError({"delivery_zone": "اختر منطقة التوصيل."})
@@ -389,6 +421,8 @@ class OrderCreateSerializer(serializers.Serializer):
         if attrs["coupon_code"]:
             coupon = find_coupon(attrs["coupon_code"])
             error = coupon_error(coupon, subtotal, restaurant_settings.currency, attrs["phone"])
+            if not error and coupon.max_uses_per_phone is not None and not attrs["phone"]:
+                error = "اكتب رقم موبايلك عشان تستخدم الكوبون ده."
             if error:
                 raise serializers.ValidationError({"coupon_code": error})
         return attrs
@@ -396,6 +430,8 @@ class OrderCreateSerializer(serializers.Serializer):
     @staticmethod
     def _minimum_order(restaurant_settings: RestaurantSettings, attrs: dict) -> Decimal:
         zone = attrs.get("delivery_zone")
+        if attrs.get("fulfillment_type") == "dine_in":
+            return Decimal("0.00")  # the minimum exists to make delivery worth the trip
         if attrs.get("fulfillment_type", "delivery") == "delivery" and zone and zone.minimum_order:
             return zone.minimum_order
         return restaurant_settings.minimum_order
@@ -467,6 +503,8 @@ class OrderCreateSerializer(serializers.Serializer):
             area=validated_data.get("area", ""),
             notes=validated_data.get("notes", ""),
             branch=branch,
+            table=validated_data.get("table"),
+            table_label=validated_data["table"].label if validated_data.get("table") else "",
             delivery_zone=zone if is_delivery else None,
             fulfillment_type=validated_data["fulfillment_type"],
             payment_method=validated_data["payment_method"],
@@ -531,7 +569,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             "payment_method", "payment_display", "payment_status", "subtotal",
             "delivery_fee", "coupon_code", "discount", "total", "currency", "status",
             "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
-            "kitchen_ready_at",
+            "kitchen_ready_at", "table_label",
         ]
 
     def get_currency(self, obj: Order) -> str:
@@ -553,7 +591,7 @@ class OrderTrackingSerializer(serializers.ModelSerializer):
             "order_number", "code", "branch_name", "fulfillment_type", "payment_method",
             "payment_status", "subtotal", "delivery_fee", "discount", "total", "currency", "status",
             "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
-            "kitchen_ready_at",
+            "kitchen_ready_at", "table_label",
         ]
 
     def get_currency(self, obj: Order) -> str:
