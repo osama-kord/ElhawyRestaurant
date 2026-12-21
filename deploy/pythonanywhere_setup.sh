@@ -44,6 +44,9 @@ ENV
 fi
 
 cd "$BACKEND"
+# Free browser notifications: create the key pair once (kept on later runs).
+"$VENV/bin/python" manage.py generate_vapid_keys --env "$BACKEND/.env"
+grep -q '^VAPID_SUBJECT=' "$BACKEND/.env" || echo "VAPID_SUBJECT=https://$DOMAIN" >> "$BACKEND/.env"
 "$VENV/bin/python" manage.py migrate --noinput
 "$VENV/bin/python" manage.py collectstatic --noinput
 "$VENV/bin/python" manage.py seed_restaurant --if-empty

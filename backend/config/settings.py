@@ -154,6 +154,7 @@ REST_FRAMEWORK = {
         "payment_create": os.getenv("THROTTLE_PAYMENT_CREATE", "30/hour"),
         "payment_webhook": "600/minute",
         "coupon_check": os.getenv("THROTTLE_COUPON_CHECK", "30/hour"),
+        "push_subscribe": os.getenv("THROTTLE_PUSH_SUBSCRIBE", "30/hour"),
         "auth": os.getenv("THROTTLE_AUTH", "30/minute"),
         "session": "300/minute",
         "manage": "600/minute",
@@ -203,6 +204,12 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")
 # Public origin used in share links, canonical URLs and the sitemap. Empty = the request's host.
 PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "").rstrip("/")
+
+# Web Push (free browser notifications). Generate keys with: manage.py generate_vapid_keys
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "").strip()
+PUSH_TIMEOUT_SECONDS = int(os.getenv("PUSH_TIMEOUT_SECONDS", "6"))
 BACKEND_BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8000").rstrip("/")
 PAYMOB_BASE_URL = os.getenv("PAYMOB_BASE_URL", "https://accept.paymob.com").rstrip("/")
 PAYMOB_CHECKOUT_BASE_URL = os.getenv(

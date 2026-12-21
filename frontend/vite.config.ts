@@ -39,6 +39,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg}', 'icons/*.png', 'assets/tajawal-arabic-*.woff2', 'assets/tajawal-latin-[0-9]*.woff2'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/static\//, /^\/media\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
+        importScripts: ['/push-sw.js'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

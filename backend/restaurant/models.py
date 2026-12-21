@@ -5,6 +5,7 @@ import uuid
 from datetime import time
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import (
     FileExtensionValidator,
@@ -751,3 +752,49 @@ class WhatsAppNotification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.order.order_number} - {self.audience} - {self.status}"
+
+
+class PushSubscription(models.Model):
+    """A browser that asked for notifications: a customer about one order, or a staff device."""
+
+    AUDIENCE_CHOICES = (("customer", "عميل"), ("staff", "الإدارة"))
+
+    audience = models.CharField(max_length=10, choices=AUDIENCE_CHOICES)
+    order = models.ForeignKey(
+        Order, on_delete=models.CASCADE, blank=True, null=True, related_name="push_subscriptions"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, blank=True, null=True,
+        related_name="push_subscriptions",
+    )
+    endpoint = models.URLField(max_length=600)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    user_agent = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_sent_at = models.DateTimeField(blank=True, null=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "اشتراك إشعارات"
+        verbose_name_plural = "اشتراكات الإشعارات"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["endpoint", "order"], condition=models.Q(audience="customer"),
+                name="push_customer_endpoint_order_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["endpoint"], condition=models.Q(audience="staff"),
+                name="push_staff_endpoint_unique",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(audience="customer", order__isnull=False)
+                    | models.Q(audience="staff", user__isnull=False)
+                ),
+                name="push_audience_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_audience_display()} — {self.endpoint[:40]}…"

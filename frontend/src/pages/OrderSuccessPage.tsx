@@ -11,6 +11,7 @@ import styles from './OrderSuccessPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { InstallCard } from '../components/InstallCard';
+import { OrderAlerts } from '../components/OrderAlerts';
 
 export function OrderSuccessPage() {
   useDocumentMeta('تم استلام طلبك');
@@ -87,6 +88,7 @@ export function OrderSuccessPage() {
         {query.isError && <div className={styles.trackingWarning}><RotateCcw size={15} />{language === 'ar' ? 'تعذر تحديث الحالة الآن. بنعرض آخر بيانات وصلت.' : 'Status could not be refreshed. Showing the last update.'}<button type="button" onClick={() => query.refetch()}>{t('retry')}</button></div>}
       </div>
 
+      <OrderAlerts orderNumber={order.order_number} finished={rawStatus === 'completed' || rawStatus === 'cancelled'} />
       {!paymentIssue && <InstallCard />}
       {paymentIssue && <div className={styles.paymentBox}><CreditCard size={25} /><div><strong>{t('paymentStatus')}: {paymentLabel}</strong><p>{paymentStatus === 'failed' ? t('paymentFailedText') : t('paymentPendingText')}</p>{paymentError && <span className={styles.paymentError} role="alert">{paymentError}</span>}<button type="button" className="btn btnPrimary btnSm" onClick={retryPayment} disabled={createPayment.isPending}>{createPayment.isPending ? <><LoaderCircle className={styles.spinner} size={15} />{t('redirectingPayment')}</> : t('retryPayment')}</button></div></div>}
 

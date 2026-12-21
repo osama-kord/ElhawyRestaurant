@@ -10,6 +10,7 @@ import { formatPrice, whatsappUrl } from '../../lib/utils';
 import { Switch } from './Switch';
 import { KitchenTicket } from './KitchenTicket';
 import styles from './Dashboard.module.css';
+import { StaffAlertsToggle } from './StaffAlertsToggle';
 
 const STATUS_TABS: Array<{ value: OrderStatus | ''; label: string }> = [
   { value: '', label: 'الكل' },
@@ -230,14 +231,17 @@ export function DashboardOrdersPage() {
           <h1 className={styles.pageTitle}>الطلبات</h1>
           <p className={styles.pageSub}>تحديث تلقائي كل 8 ثوانٍ — {count} طلب</p>
         </div>
-        <button
-          type="button"
-          className={styles.pageBtn}
-          onClick={() => query.refetch()}
-          disabled={query.isFetching}
-        >
-          <RefreshCw size={14} /> تحديث
-        </button>
+        <div className={styles.pageActions}>
+          <StaffAlertsToggle />
+          <button
+            type="button"
+            className={styles.pageBtn}
+            onClick={() => query.refetch()}
+            disabled={query.isFetching}
+          >
+            <RefreshCw size={14} /> تحديث
+          </button>
+        </div>
       </div>
       {newCount > 0 && (
         <button type="button" className={styles.newOrdersBanner} onClick={() => { setNewCount(0); setStatus('pending'); setPage(1); }}>

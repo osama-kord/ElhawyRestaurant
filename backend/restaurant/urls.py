@@ -31,6 +31,8 @@ from .views_manage import (
     ManageStatsView,
 )
 
+from .views_push import ManagePushView, OrderPushView, PushKeyView
+
 urlpatterns = [
     path("health/", health_view, name="health"),
     path("settings/", RestaurantSettingsView.as_view(), name="settings"),
@@ -43,6 +45,9 @@ urlpatterns = [
     path("manage/coupons/<int:pk>/", ManageCouponDetailView.as_view(), name="manage-coupon-detail"),
     path("delivery-zones/", DeliveryZoneListView.as_view(), name="delivery-zones"),
     path("orders/", OrderCreateView.as_view(), name="orders-create"),
+    path("push/key/", PushKeyView.as_view(), name="push-key"),
+    path("orders/<uuid:order_number>/push/", OrderPushView.as_view(), name="order-push"),
+    path("manage/push/", ManagePushView.as_view(), name="manage-push"),
     path(
         "orders/<uuid:order_number>/track/",
         OrderTrackingView.as_view(),

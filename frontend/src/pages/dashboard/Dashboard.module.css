@@ -83,6 +83,10 @@
 .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; }
 .pageBtn { padding: .55rem 1.2rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-weight: 700; }
 .pageBtn:hover:not(:disabled) { border-color: var(--espresso); }
+.pageActions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.pageBtn { display: inline-flex; align-items: center; gap: .4rem; }
+.alertsOn { border-color: rgba(92, 117, 52, .45); color: #3f5520; background: #eef2e4; }
+.alertsNote { display: flex; align-items: center; gap: .4rem; max-width: 22rem; margin: 0; color: #8a3b1f; font-size: .75rem; line-height: 1.6; }
 .pageInfo { color: var(--muted); font-size: .85rem; font-weight: 700; }
 
 .tableWrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow-sm); }

@@ -17,7 +17,7 @@ mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("font/woff2", ".woff2")
 
 # Files that must always be revalidated so app updates reach phones quickly.
-NO_CACHE_FILES = {"sw.js", "registerSW.js", "manifest.webmanifest", "index.html"}
+NO_CACHE_FILES = {"sw.js", "push-sw.js", "registerSW.js", "manifest.webmanifest", "index.html"}
 
 
 def _file_response(candidate: Path, path: str) -> FileResponse:

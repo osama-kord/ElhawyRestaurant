@@ -169,6 +169,15 @@ export const api = {
     request<PaymentCheckoutResponse>(`/orders/${encodeURIComponent(orderNumber)}/payments/paymob/`, { method: 'POST' }),
   trackOrder: (orderNumber: string) =>
     request<OrderResponse>(`/orders/${encodeURIComponent(orderNumber)}/track/`),
+  pushKey: () => request<{ enabled: boolean; public_key: string }>('/push/key/'),
+  subscribeOrderPush: (orderNumber: string, subscription: PushSubscriptionJSON) =>
+    request<{ subscribed: boolean }>(`/orders/${encodeURIComponent(orderNumber)}/push/`, { method: 'POST', body: JSON.stringify(subscription) }),
+  unsubscribeOrderPush: (orderNumber: string, endpoint: string) =>
+    request<void>(`/orders/${encodeURIComponent(orderNumber)}/push/`, { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+  subscribeStaffPush: (subscription: PushSubscriptionJSON) =>
+    request<{ subscribed: boolean; devices: number }>('/manage/push/', { method: 'POST', body: JSON.stringify(subscription) }),
+  unsubscribeStaffPush: (endpoint: string) =>
+    request<void>('/manage/push/', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
   authCsrf: () => request<{ ok: boolean }>('/auth/csrf/'),
   authLogin: (username: string, password: string) =>
     request<AuthUser>('/auth/login/', { method: 'POST', body: JSON.stringify({ username, password }) }),

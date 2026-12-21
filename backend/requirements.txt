@@ -10,3 +10,4 @@ tzdata==2026.6
 psycopg[binary]==3.3.9
 drf-spectacular==0.30.0
 drf-spectacular-sidecar==2026.10.1
+pywebpush==2.5.0
