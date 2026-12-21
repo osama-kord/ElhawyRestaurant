@@ -531,6 +531,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             "payment_method", "payment_display", "payment_status", "subtotal",
             "delivery_fee", "coupon_code", "discount", "total", "currency", "status",
             "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
+            "kitchen_ready_at",
         ]
 
     def get_currency(self, obj: Order) -> str:
@@ -552,6 +553,7 @@ class OrderTrackingSerializer(serializers.ModelSerializer):
             "order_number", "code", "branch_name", "fulfillment_type", "payment_method",
             "payment_status", "subtotal", "delivery_fee", "discount", "total", "currency", "status",
             "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
+            "kitchen_ready_at",
         ]
 
     def get_currency(self, obj: Order) -> str:

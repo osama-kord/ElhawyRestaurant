@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import generics, serializers
 
-from .permissions import MANAGERS_GROUP, ROLES, role_of
+from .permissions import KITCHEN_GROUP, MANAGERS_GROUP, ROLES, role_of
 from .services.activity import describe_changes, diff, display, record
 from .views_manage import ManagerAuthMixin
 
@@ -99,11 +99,13 @@ class StaffSerializer(serializers.ModelSerializer):
 
 
 def _set_role(user, role: str) -> None:
-    group, _ = Group.objects.get_or_create(name=MANAGERS_GROUP)
+    managers, _ = Group.objects.get_or_create(name=MANAGERS_GROUP)
+    kitchen, _ = Group.objects.get_or_create(name=KITCHEN_GROUP)
+    user.groups.remove(managers, kitchen)
     if role == "manager":
-        user.groups.add(group)
-    else:
-        user.groups.remove(group)
+        user.groups.add(managers)
+    elif role == "kitchen":
+        user.groups.add(kitchen)
     user.__dict__.pop("_elhawy_role", None)
 
 

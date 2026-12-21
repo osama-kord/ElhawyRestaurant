@@ -75,12 +75,12 @@ const wrap = (ui: ReactNode, path = '/dashboard/menu') => {
 };
 
 describe('dashboard roles', () => {
-  it('shows cashiers only orders and the menu', async () => {
+  it('shows cashiers only orders, the menu and the kitchen screen', async () => {
     role = 'cashier';
     wrap(<Routes><Route path="/dashboard" element={<DashboardLayout />}><Route path="menu" element={<p>menu</p>} /></Route></Routes>);
     expect(await screen.findByText('كاشير')).toBeInTheDocument();
     const nav = screen.getByRole('navigation');
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['الطلبات', 'المنيو']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['الطلبات', 'المنيو', 'شاشة المطبخ']);
   });
 
   it('gives managers every page including staff', async () => {

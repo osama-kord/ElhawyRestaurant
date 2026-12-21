@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://localhost:5173';
 const WIDTHS = [320, 360, 390, 414, 768, 1024, 1440];
 const PUBLIC = ['/', '/menu', '/offers', '/branches', '/about', '/contact', '/cart', '/checkout', '/missing-page'];
-const DASHBOARD = ['/dashboard', '/dashboard/stats', '/dashboard/menu', '/dashboard/settings', '/dashboard/branches', '/dashboard/zones', '/dashboard/coupons', '/dashboard/staff', '/dashboard/activity'];
+const DASHBOARD = ['/dashboard', '/dashboard/stats', '/dashboard/menu', '/dashboard/settings', '/dashboard/branches', '/dashboard/zones', '/dashboard/coupons', '/dashboard/staff', '/dashboard/activity', '/dashboard/kitchen'];
 
 const findOverflow = () => {
   const width = document.documentElement.clientWidth;

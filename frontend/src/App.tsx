@@ -24,6 +24,7 @@ import { RequireStaff } from './pages/dashboard/RequireStaff';
 import { RequireManager } from './pages/dashboard/RequireManager';
 import { DashboardStaffPage } from './pages/dashboard/StaffPage';
 import { DashboardActivityPage } from './pages/dashboard/ActivityPage';
+import { DashboardKitchenPage } from './pages/dashboard/KitchenScreenPage';
 
 export default function App() {
   return (
@@ -32,6 +33,8 @@ export default function App() {
       <Route element={<AuthProvider><Outlet /></AuthProvider>}>
         <Route path="dashboard/login" element={<DashboardLoginPage />} />
         <Route path="dashboard" element={<RequireStaff />}>
+          {/* Full screen, for a tablet on the kitchen wall. */}
+          <Route path="kitchen" element={<DashboardKitchenPage />} />
           <Route element={<DashboardLayout />}>
             <Route index element={<DashboardOrdersPage />} />
             <Route path="menu" element={<DashboardMenuPage />} />

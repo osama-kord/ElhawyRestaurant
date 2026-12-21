@@ -219,18 +219,19 @@ export interface OrderResponse {
   phone?: string;
   items: OrderItem[];
   created_at?: string;
+  kitchen_ready_at?: string | null;
 }
 
 export type Language = 'ar' | 'en';
 
-export type StaffRole = 'manager' | 'cashier';
+export type StaffRole = 'manager' | 'cashier' | 'kitchen';
 
 export interface AuthUser {
   username: string;
   name?: string;
   is_staff: boolean;
   is_superuser: boolean;
-  /** manager: the whole dashboard. cashier: orders and sold-out switches only. */
+  /** manager: the whole dashboard. cashier: orders and sold-out switches only. kitchen: the kitchen screen only. */
   role?: StaffRole | null;
 }
 
@@ -313,6 +314,8 @@ export interface ManageOrder {
   status: OrderStatus;
   status_display: string;
   created_at: string;
+  /** Set when the kitchen screen marks the order as cooked. */
+  kitchen_ready_at?: string | null;
   items: OrderItem[];
 }
 
@@ -430,3 +433,32 @@ export interface DailySummary {
   busiest_hour: number | null;
   message: { title: string; body: string };
 }
+
+export interface KitchenTicket {
+  order_number: string;
+  code: string;
+  status: OrderStatus;
+  fulfillment_type: FulfillmentType;
+  branch_name: string | null;
+  /** Only for pickup orders, so the counter can call the customer by name. */
+  customer_first_name: string;
+  notes: string;
+  created_at: string;
+  confirmed_at: string | null;
+  started_at: string | null;
+  ready_at: string | null;
+  cancelled_at: string | null;
+  /** The slowest dish's prep time: the timer turns amber, then red, past it. */
+  target_minutes: number;
+  items: { id: number; name: string; quantity: number; options: string[] }[];
+}
+
+export interface KitchenBoard {
+  server_time: string;
+  pending_count: number;
+  orders: KitchenTicket[];
+  ready: KitchenTicket[];
+  cancelled: KitchenTicket[];
+}
+
+export type KitchenAction = 'start' | 'ready' | 'undo-ready';

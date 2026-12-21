@@ -20,6 +20,9 @@ import type {
   StaffMember,
   ActivityEntry,
   ActivityFilters,
+  KitchenAction,
+  KitchenBoard,
+  KitchenTicket,
   DailySummary,
   StaffInput,
   ManageSettingsPatch,
@@ -261,6 +264,9 @@ export const api = {
     request<StaffMember>('/manage/staff/', { method: 'POST', body: JSON.stringify(input) }),
   manageUpdateStaff: (id: number, input: StaffInput) =>
     request<StaffMember>(`/manage/staff/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
+  kitchenBoard: () => request<KitchenBoard>('/kitchen/orders/'),
+  kitchenAction: (orderNumber: string, action: KitchenAction) =>
+    request<KitchenTicket>(`/kitchen/orders/${encodeURIComponent(orderNumber)}/${action}/`, { method: 'POST' }),
   manageActivity: (filters: ActivityFilters = {}) => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== '' && !(key === 'page' && value === 1)) params.set(key, String(value)); });

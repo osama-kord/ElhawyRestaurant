@@ -64,6 +64,7 @@
 .badgeOnTheWay { background: rgba(53, 34, 25, .1); color: var(--espresso-soft); }
 .badgeCompleted { background: rgba(64, 128, 72, .14); color: #2f6b36; }
 .badgeCancelled { background: rgba(178, 58, 38, .12); color: #8c2f1b; }
+.badgeKitchenReady { background: #2f6b36; color: #fff; }
 .badgePaid { background: rgba(64, 128, 72, .14); color: #2f6b36; }
 .badgeUnpaid { background: rgba(178, 58, 38, .12); color: #8c2f1b; }
 .customerName { font-size: 1.05rem; font-weight: 800; }

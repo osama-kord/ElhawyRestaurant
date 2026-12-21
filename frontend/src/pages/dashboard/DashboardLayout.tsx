@@ -1,14 +1,15 @@
 import { useEffect } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Bike, ClipboardList, History, LogOut, MapPin, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
+import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { BarChart3, Bike, ChefHat, ClipboardList, History, LogOut, MapPin, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLE_LABELS, isManager } from './roles';
+import { KITCHEN_PATH, ROLE_LABELS, isKitchenOnly, isManager } from './roles';
 import styles from './Dashboard.module.css';
 
-// Cashiers see the first two; everything else is for the owner and managers.
+// Cashiers see the first three; everything else is for the owner and managers.
 const links = [
   { to: '/dashboard', label: 'الطلبات', icon: ClipboardList, end: true, managers: false },
   { to: '/dashboard/menu', label: 'المنيو', icon: UtensilsCrossed, end: false, managers: false },
+  { to: KITCHEN_PATH, label: 'شاشة المطبخ', icon: ChefHat, end: false, managers: false },
   { to: '/dashboard/stats', label: 'الإحصائيات', icon: BarChart3, end: false, managers: true },
   { to: '/dashboard/coupons', label: 'الكوبونات', icon: TicketPercent, end: false, managers: true },
   { to: '/dashboard/zones', label: 'المناطق', icon: Bike, end: false, managers: true },
@@ -30,6 +31,8 @@ export function DashboardLayout() {
     await logout();
     navigate('/dashboard/login', { replace: true });
   };
+
+  if (isKitchenOnly(user)) return <Navigate to={KITCHEN_PATH} replace />;
 
   return (
     <div className={styles.shell} dir="rtl">

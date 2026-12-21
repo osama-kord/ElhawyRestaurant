@@ -45,11 +45,14 @@ export function OrderSuccessPage() {
       setPaymentError(errorMessage(error));
     }
   };
-  const rawStatus = String(order.status || 'pending').toLowerCase();
+  const orderStatus = String(order.status || 'pending').toLowerCase();
+  // Pickup orders stay "preparing" until handed over; the kitchen screen's "ready" tells the customer to come.
+  const pickupReady = order.fulfillment_type === 'pickup' && orderStatus === 'preparing' && Boolean(order.kitchen_ready_at);
+  const rawStatus = pickupReady ? 'ready' : orderStatus;
   const statusLabels: Record<string, { ar: string; en: string }> = {
     pending: { ar: 'تم استلام الطلب', en: 'Order received' }, confirmed: { ar: 'تم تأكيد الطلب', en: 'Confirmed' },
     preparing: { ar: 'جاري التحضير على النار', en: 'On the grill' },
-    ready: { ar: 'طلبك جاهز', en: 'Ready' },
+    ready: order.fulfillment_type === 'pickup' ? { ar: 'طلبك جاهز للاستلام 🎉', en: 'Ready for pickup' } : { ar: 'طلبك جاهز', en: 'Ready' },
     out_for_delivery: { ar: 'في الطريق إليك', en: 'On the way' },
     on_the_way: { ar: 'في الطريق إليك', en: 'On the way' },
     delivered: { ar: 'تم التسليم، بالهناء', en: 'Delivered' },
@@ -70,10 +73,11 @@ export function OrderSuccessPage() {
   const formatClock = (value: string | Date) => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(value));
   const stepTime = (key: string) => {
     const events = (order.timeline || []).filter((event) => stepStatuses[key]?.includes(event.status));
-    return events.length ? formatClock(events[events.length - 1].created_at) : null;
+    if (events.length) return formatClock(events[events.length - 1].created_at);
+    return key === 'on_the_way' && pickupReady ? formatClock(order.kitchen_ready_at!) : null;
   };
   const displayCode = order.code || order.order_number.slice(0, 8);
-  const etaActive = Boolean(order.eta_minutes && order.created_at && !['completed', 'cancelled'].includes(rawStatus) && !paymentIssue);
+  const etaActive = Boolean(order.eta_minutes && order.created_at && !['completed', 'cancelled', 'ready'].includes(rawStatus) && !paymentIssue);
   const etaAt = etaActive ? new Date(new Date(order.created_at!).getTime() + order.eta_minutes! * 60000) : null;
   const timelineIndex = ['pending', 'confirmed'].includes(rawStatus) ? 0 : rawStatus === 'preparing' ? 1 : ['ready', 'out_for_delivery', 'on_the_way'].includes(rawStatus) ? 2 : ['delivered', 'completed'].includes(rawStatus) ? 3 : -1;
 

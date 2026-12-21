@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Clock3, MessageCircle, Phone, Printer, RefreshCw } from 'lucide-react';
+import { BellRing, ChefHat, Clock3, MessageCircle, Phone, Printer, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { errorMessage } from '../../hooks/useApi';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -9,6 +9,7 @@ import type { ManageOrder, OrderStatus } from '../../types';
 import { formatPrice, whatsappUrl } from '../../lib/utils';
 import { Switch } from './Switch';
 import { KitchenTicket } from './KitchenTicket';
+import { playChime } from '../../lib/chime';
 import styles from './Dashboard.module.css';
 import { StaffAlertsToggle } from './StaffAlertsToggle';
 
@@ -68,25 +69,6 @@ const actionLabel = (order: ManageOrder, next: OrderStatus) =>
 
 const minutesSince = (value: string) => Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
 
-/** Short two-tone chime for new orders, generated so no audio file is needed. */
-const playChime = () => {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const context = new AudioCtx();
-    [880, 1320].forEach((frequency, index) => {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, context.currentTime + index * 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.25, context.currentTime + index * 0.18 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + index * 0.18 + 0.3);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(context.currentTime + index * 0.18);
-      oscillator.stop(context.currentTime + index * 0.18 + 0.32);
-    });
-  } catch { /* audio not available */ }
-};
-
 const isNewPending = (order: ManageOrder) =>
   order.status === 'pending' && Date.now() - new Date(order.created_at).getTime() < NEW_ORDER_WINDOW_MS;
 
@@ -110,6 +92,7 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
         {waiting !== null && <span className={`${styles.waitTag} ${waiting >= Math.max(order.eta_minutes || 30, 10) ? styles.waitLate : ''}`}><Clock3 size={12} /> {waiting} د</span>}
         {isNewPending(order) && <span className={styles.newTag}>جديد</span>}
         <span className={`${styles.badge} ${BADGE_STYLES[order.status]}`}>{order.status_display}</span>
+        {order.kitchen_ready_at && order.status === 'preparing' && <span className={`${styles.badge} ${styles.badgeKitchenReady}`}><ChefHat size={12} /> جاهز من المطبخ</span>}
         <button type="button" className={styles.printBtn} onClick={() => setPrinting(true)} aria-label={`اطبع بون الطلب #${order.code}`} title="اطبع بون المطبخ"><Printer size={15} /></button>
       </div>
       {printing && <KitchenTicket order={order} onDone={donePrinting} />}

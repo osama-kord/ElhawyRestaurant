@@ -50,7 +50,9 @@ function StaffCard({ member }: { member: StaffMember }) {
             <select className={menu.roleSelect} value={member.role} disabled={locked || update.isPending}
               onChange={(e) => update.mutate({ role: e.target.value as StaffRole })} aria-label={`صلاحية ${member.username}`}>
               <option value="cashier">{ROLE_LABELS.cashier}</option>
-              <option value="manager">{ROLE_LABELS.manager}</option>
+              <option value="kitchen">{ROLE_LABELS.kitchen}</option>
+              <option value="kitchen">{ROLE_LABELS.kitchen}</option>
+            <option value="manager">{ROLE_LABELS.manager}</option>
             </select>
           )}
       </div>
@@ -117,7 +119,7 @@ export function DashboardStaffPage() {
       </div>
 
       <div className={menu.roleCards}>
-        {(['cashier', 'manager'] as const).map((role) => (
+        {(['cashier', 'kitchen', 'manager'] as const).map((role) => (
           <div key={role} className={menu.roleCard}><strong>{ROLE_LABELS[role]}</strong><span>{ROLE_HINTS[role]}</span></div>
         ))}
       </div>
@@ -142,6 +144,7 @@ export function DashboardStaffPage() {
           <label className={styles.label} htmlFor="staff-role">الصلاحية</label>
           <select id="staff-role" className={styles.input} value={draft.role} onChange={(e) => set('role', e.target.value)}>
             <option value="cashier">{ROLE_LABELS.cashier}</option>
+            <option value="kitchen">{ROLE_LABELS.kitchen}</option>
             <option value="manager">{ROLE_LABELS.manager}</option>
           </select>
           {err('role')}

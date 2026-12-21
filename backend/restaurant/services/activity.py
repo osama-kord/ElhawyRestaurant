@@ -34,7 +34,7 @@ FIELD_LABELS = {
 }
 WEEKDAYS = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد"]
 VALUE_LABELS = {
-    "role": {"manager": "مدير", "cashier": "كاشير"},
+    "role": {"manager": "مدير", "cashier": "كاشير", "kitchen": "مطبخ"},
     "kind": {"percent": "نسبة", "fixed": "مبلغ ثابت"},
 }
 SKIP_FIELDS = {"id", "status", "uses_count", "discount_total", "created_at", "product_count",

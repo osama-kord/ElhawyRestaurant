@@ -506,6 +506,8 @@ class Order(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Set when the kitchen taps "ready"; the order leaves the kitchen screen.
+    kitchen_ready_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         verbose_name = "طلب"
