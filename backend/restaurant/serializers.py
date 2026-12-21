@@ -10,6 +10,7 @@ from rest_framework import serializers
 from .models import (
     Branch,
     Category,
+    Coupon,
     DeliveryZone,
     Order,
     OrderItem,
@@ -19,6 +20,7 @@ from .models import (
     ProductOptionGroup,
     RestaurantSettings,
 )
+from .services.coupons import compute_discount, coupon_error, find_coupon, normalize_code
 from .services.hours import hours_status
 from .validators import ARABIC_NAME, normalize_phone, quantize_money, validate_phone
 
@@ -283,8 +285,10 @@ class OrderCreateSerializer(serializers.Serializer):
             "max_length": "يمكن طلب 50 صنفًا مختلفًا كحد أقصى.",
         },
     )
+    coupon_code = serializers.CharField(required=False, allow_blank=True, max_length=32)
     # Monetary fields are read-only so client-supplied totals can never affect prices.
     subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    discount = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     delivery_fee = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
@@ -381,6 +385,12 @@ class OrderCreateSerializer(serializers.Serializer):
                 )
             })
         attrs["_restaurant_settings"] = restaurant_settings
+        attrs["coupon_code"] = normalize_code(attrs.get("coupon_code", ""))
+        if attrs["coupon_code"]:
+            coupon = find_coupon(attrs["coupon_code"])
+            error = coupon_error(coupon, subtotal, restaurant_settings.currency, attrs["phone"])
+            if error:
+                raise serializers.ValidationError({"coupon_code": error})
         return attrs
 
     @staticmethod
@@ -430,7 +440,20 @@ class OrderCreateSerializer(serializers.Serializer):
             delivery_fee = zone.fee if zone else restaurant_settings.delivery_fee
         else:
             delivery_fee = Decimal("0.00")
-        total = quantize_money(subtotal + delivery_fee)
+        coupon = None
+        discount = Decimal("0.00")
+        if validated_data.get("coupon_code"):
+            # Locking the coupon serialises concurrent orders, so usage limits hold.
+            coupon = Coupon.objects.select_for_update().filter(
+                code=validated_data["coupon_code"]
+            ).first()
+            error = coupon_error(
+                coupon, subtotal, restaurant_settings.currency, validated_data["phone"]
+            )
+            if error:
+                raise serializers.ValidationError({"coupon_code": error})
+            discount = compute_discount(coupon, subtotal)
+        total = quantize_money(subtotal - discount + delivery_fee)
         eta_minutes = max((product.preparation_minutes for product in products.values()), default=15)
         if is_delivery:
             eta_minutes += settings.ORDER_DELIVERY_MINUTES + (zone.extra_minutes if zone else 0)
@@ -452,6 +475,9 @@ class OrderCreateSerializer(serializers.Serializer):
             ),
             subtotal=subtotal,
             delivery_fee=delivery_fee,
+            coupon=coupon,
+            coupon_code=coupon.code if coupon else "",
+            discount=discount,
             total=total,
         )
         OrderItem.objects.bulk_create([
@@ -503,8 +529,8 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             "notes", "branch", "branch_name", "delivery_zone", "delivery_zone_name",
             "fulfillment_type", "fulfillment_display",
             "payment_method", "payment_display", "payment_status", "subtotal",
-            "delivery_fee", "total", "currency", "status", "status_display",
-            "eta_minutes", "created_at", "updated_at", "items", "timeline",
+            "delivery_fee", "coupon_code", "discount", "total", "currency", "status",
+            "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
         ]
 
     def get_currency(self, obj: Order) -> str:
@@ -524,9 +550,41 @@ class OrderTrackingSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             "order_number", "code", "branch_name", "fulfillment_type", "payment_method",
-            "payment_status", "subtotal", "delivery_fee", "total", "currency", "status",
+            "payment_status", "subtotal", "delivery_fee", "discount", "total", "currency", "status",
             "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
         ]
 
     def get_currency(self, obj: Order) -> str:
         return _context_currency(self)
+
+
+class CouponCheckSerializer(serializers.Serializer):
+    """Customer types a code in the cart: is it valid for this subtotal, and how much off?"""
+
+    code = serializers.CharField(max_length=32)
+    subtotal = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0.00")
+    )
+    phone = serializers.CharField(required=False, allow_blank=True, max_length=20)
+
+    def validate(self, attrs: dict) -> dict:
+        restaurant_settings = RestaurantSettings.get_solo()
+        coupon = find_coupon(attrs["code"])
+        phone = normalize_phone(attrs.get("phone", "")) if attrs.get("phone") else ""
+        error = coupon_error(coupon, attrs["subtotal"], restaurant_settings.currency, phone)
+        if error:
+            raise serializers.ValidationError({"code": error})
+        attrs["coupon"] = coupon
+        return attrs
+
+    def to_representation(self, instance: dict) -> dict:
+        coupon: Coupon = instance["coupon"]
+        return {
+            "code": coupon.code,
+            "description": coupon.description,
+            "kind": coupon.kind,
+            "value": f"{coupon.value:.2f}",
+            "max_discount": f"{coupon.max_discount:.2f}" if coupon.max_discount is not None else None,
+            "min_subtotal": f"{coupon.min_subtotal:.2f}",
+            "discount": f"{compute_discount(coupon, instance['subtotal']):.2f}",
+        }

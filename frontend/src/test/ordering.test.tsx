@@ -33,6 +33,7 @@ const openStatus: StoreStatus = { is_open: true, accepting_orders: true, closes_
 let settings: Settings;
 let orderResponse: () => Response;
 let fetchMock: ReturnType<typeof vi.fn>;
+let couponResponse: (body: { code: string; subtotal: string }) => Response;
 
 const renderApp = (route: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -60,10 +61,14 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   Element.prototype.scrollIntoView = vi.fn();
   settings = { ...demoSettings, id: 1, delivery_fee: 30, minimum_order: 50, status: openStatus, has_delivery_zones: false };
+  couponResponse = (body) => body.code.toUpperCase() === 'HAWY10'
+    ? json({ code: 'HAWY10', description: '', kind: 'percent', value: '10.00', max_discount: null, min_subtotal: '0.00', discount: '0' })
+    : json({ code: ['الكود ده مش صحيح.'] }, 400);
   orderResponse = () => json({ order_number: 'EH-1', code: '123456', status: 'pending', total: 0, items: [] }, 201);
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/orders/') && init?.method === 'POST') return orderResponse();
+    if (url.includes('/coupons/check/')) return couponResponse(JSON.parse(String(init?.body)));
     if (url.includes('/settings/')) return json(settings);
     if (url.includes('/categories/')) return json(demoCategories);
     if (url.includes('/branches/')) return json(demoBranches);
@@ -181,5 +186,58 @@ describe('opening hours', () => {
     expect(await screen.findByTestId('store-closed')).toBeInTheDocument();
     expect(screen.getAllByText(/المطعم مقفول دلوقتي/).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /تأكيد الطلب/ })).toBeDisabled();
+  });
+});
+
+describe('coupons', () => {
+  const cartWithKebab = () => seedCart([{ key: '102:12', product: kebab, quantity: 1, options: [{ id: 12, group_id: 1, group: 'الحجم', name: 'نص كيلو', price_delta: '120.00' }] }]);
+
+  it('applies a code in the cart, shows the saving, and sends it with the order', async () => {
+    cartWithKebab();
+    renderApp('/cart');
+    fireEvent.click(await screen.findByRole('button', { name: 'معاك كود خصم؟' }));
+    fireEvent.change(screen.getByLabelText('كود الخصم'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByRole('button', { name: 'تطبيق' }));
+    expect(await screen.findByText('الكود ده مش صحيح.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('كود الخصم'), { target: { value: 'hawy10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'تطبيق' }));
+    const applied = await screen.findByTestId('coupon-applied');
+    expect(applied).toHaveTextContent('HAWY10');
+    expect(applied).toHaveTextContent('27'); // 10% of 270
+    expect(screen.getByText(/− 27/)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('elhawy-coupon-v1')!).code).toBe('HAWY10');
+  });
+
+  it('drops a code the server refuses at checkout and explains why', async () => {
+    cartWithKebab();
+    localStorage.setItem('elhawy-coupon-v1', JSON.stringify({ code: 'HAWY10', description: '', kind: 'percent', value: '10.00', max_discount: null, min_subtotal: '0.00', discount: '27.00' }));
+    orderResponse = () => json({ coupon_code: ['استخدمت الكود ده قبل كده.'] }, 400);
+    renderApp('/checkout');
+    await screen.findByTestId('coupon-applied');
+    fillContact();
+    fireEvent.change(screen.getByLabelText('المنطقة'), { target: { value: 'مدينة نصر' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /تأكيد الطلب/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد الطلب/ }));
+    await waitFor(() => expect(postedOrder()).not.toBeNull());
+    expect(postedOrder().coupon_code).toBe('HAWY10');
+    expect(await screen.findByText(/استخدمت الكود ده قبل كده. شلنا الكود/)).toBeInTheDocument();
+    expect(screen.queryByTestId('coupon-applied')).not.toBeInTheDocument();
+  });
+});
+
+describe('order again', () => {
+  it('shows the last order on the home page and refills the cart from today\'s menu', async () => {
+    localStorage.setItem('elhawy-recent-orders-v1', JSON.stringify([{ order_number: 'abc', code: '654321', created_at: new Date().toISOString(), total: 370, lines: [
+      { product_id: 102, name: 'كباب مشوي', quantity: 1, option_ids: [12], option_names: ['نص كيلو'] },
+      { product_id: 999, name: 'طبق اتشال', quantity: 1, option_ids: [], option_names: [] },
+    ] }]));
+    renderApp('/');
+    expect(await screen.findByText(/1× كباب مشوي \(نص كيلو\)/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /تابع طلبك/ })).toHaveAttribute('href', '/order-success/abc');
+    await waitFor(() => expect(screen.getByRole('button', { name: /اطلبه تاني/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /اطلبه تاني/ }));
+    expect(await screen.findByText(/مش متاح دلوقتي: طبق اتشال/)).toBeInTheDocument();
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('elhawy-cart-v2')!)).toHaveLength(1));
+    expect(JSON.parse(localStorage.getItem('elhawy-cart-v2')!)[0].key).toBe('102:12');
   });
 });

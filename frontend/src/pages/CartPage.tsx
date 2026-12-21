@@ -12,6 +12,7 @@ import { useSettings } from '../hooks/useApi';
 import { cx, formatPrice, isLineAvailable, unitPrice } from '../lib/utils';
 import { DeliveryZonePicker } from '../components/DeliveryZonePicker';
 import { StoreClosedBanner } from '../components/StoreStatus';
+import { CartSuggestions } from '../components/CartSuggestions';
 import styles from './CartPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
 
@@ -41,7 +42,7 @@ export function CartPage() {
               <Link to={`/menu?search=${encodeURIComponent(item.product.name)}`} className={styles.image}><SmartImage src={item.product.image} alt={item.product.name} /></Link>
               <div className={styles.itemInfo}><span className={styles.category}>{item.product.category_name}</span><h3>{item.product.name}</h3>{item.options.length > 0 ? <p className={styles.options}>{item.options.map((option) => option.name).join(' · ')}</p> : <p>{item.product.description}</p>}{item.note && <span className={styles.note}><Info size={12} />{item.note}</span>}{!isLineAvailable(item) && <span className={styles.unavailable}>{t('unavailable')}</span>}</div>
               <div className={styles.itemActions}><b>{formatPrice(unitPrice(item) * item.quantity, settings.currency)}</b><QuantityControl value={item.quantity} onChange={(quantity) => updateQuantity(item.key, quantity)} min={0} compact /><button type="button" className={styles.remove} onClick={() => removeItem(item.key)} aria-label={`${t('remove')}: ${item.product.name}`}><Trash2 size={16} /></button></div>
-            </article>)}</div>
+            </article>)}</div><CartSuggestions />
             <Link to="/menu" className={styles.continue}><ArrowLeft size={16} />{t('continueShopping')}</Link>
           </div>
           <div className={styles.summaryColumn}><OrderSummary showCheckoutLink disabled={!canCheckout} footer={<div className={styles.secure}><ShieldCheck size={17} /><span>{t('securePayment')}</span></div>} />{!allAvailable && <p className={styles.unavailableWarning}>{t('unavailable')}</p>}</div>

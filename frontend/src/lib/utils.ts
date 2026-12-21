@@ -1,4 +1,4 @@
-import type { CartItem, DeliveryZone, FulfillmentType, OpeningHours, ProductOptionGroup, Settings, StoreStatus } from '../types';
+import type { AppliedCoupon, CartItem, DeliveryZone, FulfillmentType, OpeningHours, Product, ProductOptionGroup, Settings, StoreStatus } from '../types';
 
 const CURRENCY_LABELS: Record<string, { ar: string; en: string }> = {
   EGP: { ar: 'ج.م', en: 'EGP' },
@@ -44,11 +44,19 @@ export const optionSelectionErrors = (groups: ProductOptionGroup[] = [], selecte
   return errors;
 };
 
+/** Mirrors the server: percent (capped) or fixed, off the items only, never below zero. */
+export const couponDiscount = (coupon: Pick<AppliedCoupon, 'kind' | 'value' | 'max_discount'>, subtotal: number) => {
+  let discount = coupon.kind === 'percent' ? Math.round(subtotal * Number(coupon.value)) / 100 : Number(coupon.value);
+  if (coupon.kind === 'percent' && coupon.max_discount != null) discount = Math.min(discount, Number(coupon.max_discount));
+  return Math.max(0, Math.min(discount, subtotal));
+};
+
 export const calculateCartTotals = (
   items: CartItem[],
   settings: Pick<Settings, 'delivery_fee' | 'minimum_order'>,
   fulfillmentType: FulfillmentType,
   zone?: Pick<DeliveryZone, 'fee' | 'minimum_order'> | null,
+  coupon?: AppliedCoupon | null,
 ) => {
   const subtotal = items.reduce((sum, item) => sum + unitPrice(item) * item.quantity, 0);
   const isDelivery = fulfillmentType === 'delivery';
@@ -56,10 +64,15 @@ export const calculateCartTotals = (
   const deliveryFee = isDelivery && items.length > 0 ? baseFee : 0;
   const minimumOrder = Number((isDelivery && zone?.minimum_order) || settings.minimum_order || 0);
   const remainingForMinimum = Math.max(0, minimumOrder - subtotal);
+  const couponShortfall = coupon ? Math.max(0, Number(coupon.min_subtotal) - subtotal) : 0;
+  const discount = coupon && !couponShortfall ? couponDiscount(coupon, subtotal) : 0;
   return {
     subtotal,
     deliveryFee,
-    total: subtotal + deliveryFee,
+    discount,
+    /** How much more the items must cost before the applied code counts again. */
+    couponShortfall,
+    total: Math.round((subtotal - discount + deliveryFee) * 100) / 100,
     minimumOrder,
     remainingForMinimum,
     meetsMinimum: subtotal >= minimumOrder,
@@ -156,4 +169,29 @@ export const describeStoreStatus = (status: StoreStatus, language: 'ar' | 'en' =
   const tomorrow = new Date(Date.parse(`${localToday}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const day = openDay === localToday ? '' : openDay === tomorrow ? (ar ? ' بكرة' : ' tomorrow') : ` ${new Date(`${openDay}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
   return `${head} · ${ar ? 'بيفتح' : 'opens'}${day} ${formatClock(status.next_open_at, language)}`;
+};
+
+/** Categories that complete a meal; suggested in the cart when missing from it. */
+const ADD_ON_SLUGS = ['drinks', 'sides', 'desserts', 'salads'];
+
+/**
+ * Up to `limit` quick-add suggestions for the cart: available dishes from add-on categories
+ * (drinks, sides…) the cart has nothing from, popular and cheaper first. Dishes that need a
+ * required choice are skipped because they cannot be added in one tap.
+ */
+export const cartSuggestions = (products: Product[], cartItems: Pick<CartItem, 'product'>[], limit = 3) => {
+  const inCart = new Set(cartItems.map((item) => item.product.id));
+  const coveredCategories = new Set(cartItems.map((item) => item.product.category));
+  return products
+    .filter((product) => product.is_available && product.id > 0 && !inCart.has(product.id))
+    .filter((product) => ADD_ON_SLUGS.includes(product.category_slug || '') && !coveredCategories.has(product.category))
+    .filter((product) => !(product.option_groups || []).some((group) => group.min_select > 0))
+    .sort((a, b) => Number(b.is_popular) - Number(a.is_popular) || Number(a.price) - Number(b.price))
+    // One suggestion per category first, so we offer a drink AND a side rather than two drinks.
+    .reduce<Product[]>((picked, product, _index, all) => {
+      if (picked.length >= limit) return picked;
+      if (!picked.some((p) => p.category === product.category)) picked.push(product);
+      return picked;
+    }, [])
+    .slice(0, limit);
 };

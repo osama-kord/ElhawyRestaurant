@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useDeliveryZones, useProducts, useSettings } from '../hooks/useApi';
 import { calculateCartTotals, cartLineKey } from '../lib/utils';
-import type { CartItem, DeliveryZone, FulfillmentType, Product, SelectedOption } from '../types';
+import type { AppliedCoupon, CartItem, DeliveryZone, FulfillmentType, Product, SelectedOption } from '../types';
 import { useToast } from './ToastContext';
 import { useLanguage } from './LanguageContext';
 
@@ -9,6 +9,7 @@ const CART_KEY = 'elhawy-cart-v2';
 const LEGACY_CART_KEY = 'elhawy-cart-v1';
 const FULFILLMENT_KEY = 'elhawy-fulfillment-v1';
 const ZONE_KEY = 'elhawy-zone-v1';
+const COUPON_KEY = 'elhawy-coupon-v1';
 const MAX_QUANTITY = 99;
 
 const isValidItem = (item: Partial<CartItem> | null | undefined): item is CartItem =>
@@ -46,6 +47,9 @@ interface CartContextValue {
   isProductsFallback: boolean;
   /** Increments on every add, so the header can play a small "bump" animation. */
   addSignal: number;
+  /** Promo code the customer applied; the server re-checks it when the order is placed. */
+  coupon: AppliedCoupon | null;
+  setCoupon: (coupon: AppliedCoupon | null) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -59,6 +63,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try { const value = Number(localStorage.getItem(ZONE_KEY)); return Number.isInteger(value) && value > 0 ? value : null; } catch { return null; }
   });
   const [addSignal, setAddSignal] = useState(0);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COUPON_KEY) || 'null');
+      return saved && typeof saved.code === 'string' && (saved.kind === 'percent' || saved.kind === 'fixed') ? saved : null;
+    } catch { return null; }
+  });
   const { data: currentProducts, isFallback } = useProducts();
   const { data: settings } = useSettings();
   const { data: zones } = useDeliveryZones();
@@ -90,6 +100,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try { if (zoneId) localStorage.setItem(ZONE_KEY, String(zoneId)); else localStorage.removeItem(ZONE_KEY); } catch { /* Ignore unavailable storage. */ }
   }, [zoneId]);
 
+  useEffect(() => {
+    try { if (coupon) localStorage.setItem(COUPON_KEY, JSON.stringify(coupon)); else localStorage.removeItem(COUPON_KEY); } catch { /* Ignore unavailable storage. */ }
+  }, [coupon]);
+
   const addItem = useCallback((product: Product, quantity = 1, note?: string, options: SelectedOption[] = []) => {
     if (!product.is_available) return;
     const key = cartLineKey(product.id, options.map((option) => option.id));
@@ -111,18 +125,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeItem = useCallback((key: string) => setStoredItems((current) => current.filter((item) => item.key !== key)), []);
-  const clearCart = useCallback(() => setStoredItems([]), []);
+  // A placed order uses up the code, so it is cleared with the cart.
+  const clearCart = useCallback(() => { setStoredItems([]); setCoupon(null); }, []);
   const plainQuantity = useCallback((productId: number) => items.find((item) => item.key === String(productId))?.quantity ?? 0, [items]);
   const totals = useMemo(
-    () => calculateCartTotals(items, settings, fulfillmentType, fulfillmentType === 'delivery' ? deliveryZone : null),
-    [items, settings, fulfillmentType, deliveryZone],
+    () => calculateCartTotals(items, settings, fulfillmentType, fulfillmentType === 'delivery' ? deliveryZone : null, coupon),
+    [items, settings, fulfillmentType, deliveryZone, coupon],
   );
   const itemCount = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);
 
   const value = useMemo<CartContextValue>(() => ({
     items, itemCount, fulfillmentType, setFulfillmentType, deliveryZone, setDeliveryZoneId, addItem, updateQuantity,
-    removeItem, clearCart, plainQuantity, totals, isProductsFallback: isFallback, addSignal,
-  }), [items, itemCount, fulfillmentType, deliveryZone, addItem, updateQuantity, removeItem, clearCart, plainQuantity, totals, isFallback, addSignal]);
+    removeItem, clearCart, plainQuantity, totals, isProductsFallback: isFallback, addSignal, coupon, setCoupon,
+  }), [items, itemCount, fulfillmentType, deliveryZone, addItem, updateQuantity, removeItem, clearCart, plainQuantity, totals, isFallback, addSignal, coupon]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

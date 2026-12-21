@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Clock3, MessageCircle, Phone, RefreshCw } from 'lucide-react';
+import { BellRing, Clock3, MessageCircle, Phone, Printer, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { errorMessage } from '../../hooks/useApi';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import type { ManageOrder, OrderStatus } from '../../types';
 import { formatPrice, whatsappUrl } from '../../lib/utils';
 import { Switch } from './Switch';
+import { KitchenTicket } from './KitchenTicket';
 import styles from './Dashboard.module.css';
 
 const STATUS_TABS: Array<{ value: OrderStatus | ''; label: string }> = [
@@ -95,6 +96,8 @@ interface OrderCardProps {
 }
 
 function OrderCard({ order, onTransition, busy }: OrderCardProps) {
+  const [printing, setPrinting] = useState(false);
+  const donePrinting = useCallback(() => setPrinting(false), []);
   const unpaidOnline = order.payment_method === 'paymob' && order.payment_status !== 'paid';
   const transitions = transitionsFor(order);
   const waiting = ['pending', 'confirmed', 'preparing', 'on_the_way'].includes(order.status) ? minutesSince(order.created_at) : null;
@@ -106,7 +109,9 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
         {waiting !== null && <span className={`${styles.waitTag} ${waiting >= Math.max(order.eta_minutes || 30, 10) ? styles.waitLate : ''}`}><Clock3 size={12} /> {waiting} د</span>}
         {isNewPending(order) && <span className={styles.newTag}>جديد</span>}
         <span className={`${styles.badge} ${BADGE_STYLES[order.status]}`}>{order.status_display}</span>
+        <button type="button" className={styles.printBtn} onClick={() => setPrinting(true)} aria-label={`اطبع بون الطلب #${order.code}`} title="اطبع بون المطبخ"><Printer size={15} /></button>
       </div>
+      {printing && <KitchenTicket order={order} onDone={donePrinting} />}
       <div>
         <h3 className={styles.customerName}>{order.customer_name}</h3>
         <div className={styles.metaRow}>
@@ -137,7 +142,10 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
         <span className={`${styles.badge} ${order.payment_status === 'paid' || order.payment_status === 'not_required' ? styles.badgePaid : styles.badgeUnpaid}`}>
           {order.payment_display}
         </span>
-        <span className={styles.totalValue}>{formatMoney(order.total, order.currency)}</span>
+        <span className={styles.totalValue}>
+          {Number(order.discount) > 0 && <small className={styles.couponTag}>{order.coupon_code} −{formatMoney(order.discount ?? 0, order.currency)}</small>}
+          {formatMoney(order.total, order.currency)}
+        </span>
       </div>
       {order.notes && <p className={styles.notesBox}>{order.notes}</p>}
       {unpaidOnline && <p className={styles.paymobNote}>طلب أونلاين غير مدفوع — الإلغاء فقط متاح حتى إتمام الدفع.</p>}

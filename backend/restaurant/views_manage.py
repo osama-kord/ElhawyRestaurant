@@ -17,11 +17,12 @@ from rest_framework.views import APIView
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 
-from .models import Branch, DeliveryZone, Order, OrderItem, Product, RestaurantSettings
+from .models import Branch, Coupon, DeliveryZone, Order, OrderItem, Product, RestaurantSettings
 from .serializers import OrderDetailSerializer
 from .serializers_manage import (
     ManageBranchSerializer,
     ManageBranchUpdateSerializer,
+    ManageCouponSerializer,
     ManageDeliveryZoneSerializer,
     ManageProductSerializer,
     ManageProductUpdateSerializer,
@@ -147,6 +148,38 @@ class ManageDeliveryZoneDetailView(ManageAuthMixin, generics.RetrieveUpdateDestr
 
     serializer_class = ManageDeliveryZoneSerializer
     queryset = DeliveryZone.objects.all()
+
+    def perform_destroy(self, instance):
+        if instance.orders.exists():
+            instance.is_active = False
+            instance.save(update_fields=["is_active"])
+        else:
+            instance.delete()
+
+
+def _coupon_queryset():
+    used = Q(orders__status__in=[s for s, _ in Order.STATUS_CHOICES if s != "cancelled"])
+    return Coupon.objects.annotate(
+        uses_count=Count("orders", filter=used),
+        discount_total=Sum("orders__discount", filter=used),
+    ).order_by("-created_at")
+
+
+class ManageCouponListView(ManageAuthMixin, generics.ListCreateAPIView):
+    serializer_class = ManageCouponSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return _coupon_queryset()
+
+
+class ManageCouponDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+    """Codes already used by orders are deactivated instead of deleted, to keep history."""
+
+    serializer_class = ManageCouponSerializer
+
+    def get_queryset(self):
+        return _coupon_queryset()
 
     def perform_destroy(self, instance):
         if instance.orders.exists():

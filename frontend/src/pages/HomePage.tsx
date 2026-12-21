@@ -10,6 +10,7 @@ import { SectionHeading } from '../components/SectionHeading';
 import styles from './HomePage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
 import { StoreStatusBadge } from '../components/StoreStatus';
+import { RecentOrderCard } from '../components/RecentOrderCard';
 
 export function HomePage() {
   const { t, language } = useLanguage();
@@ -23,6 +24,7 @@ export function HomePage() {
   ];
   return (
     <>
+      <RecentOrderCard />
       <section className={styles.hero}>
         <div className={`container ${styles.heroInner}`}>
           <div className={styles.heroContent}>

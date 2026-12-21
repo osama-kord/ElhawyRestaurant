@@ -144,16 +144,11 @@ def create_checkout(order: Order) -> tuple[PaymentAttempt, str]:
 
     amount = quantize_money(order.total)
     currency = RestaurantSettings.get_solo().currency
-    items = [
-        {
-            "name": item.product_name[:120],
-            "amount": _cents(item.line_total),
-            "quantity": item.quantity,
-        }
-        for item in order.items.all()
-    ]
-    if not items:
+    # One line for the whole order, so the items always add up to the charged amount
+    # (which already includes delivery and any coupon discount).
+    if not order.items.exists():
         raise PaymobError("لا توجد أصناف في هذا الطلب.", 400)
+    items = [{"name": f"طلب الحاوي #{order.code}"[:120], "amount": _cents(amount), "quantity": 1}]
 
     name_parts = order.customer_name.split(maxsplit=1)
     first_name = name_parts[0]

@@ -153,6 +153,7 @@ REST_FRAMEWORK = {
         "order_create": os.getenv("THROTTLE_ORDER_CREATE", "20/hour"),
         "payment_create": os.getenv("THROTTLE_PAYMENT_CREATE", "30/hour"),
         "payment_webhook": "600/minute",
+        "coupon_check": os.getenv("THROTTLE_COUPON_CHECK", "30/hour"),
         "auth": os.getenv("THROTTLE_AUTH", "30/minute"),
         "session": "300/minute",
         "manage": "600/minute",

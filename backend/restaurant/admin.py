@@ -5,6 +5,7 @@ from django.utils.html import format_html
 from .models import (
     Branch,
     Category,
+    Coupon,
     DeliveryZone,
     Order,
     OrderItem,
@@ -112,6 +113,13 @@ class DeliveryZoneAdmin(admin.ModelAdmin):
     list_display = ("name", "fee", "minimum_order", "extra_minutes", "is_active", "order")
     list_editable = ("fee", "minimum_order", "extra_minutes", "is_active", "order")
     search_fields = ("name",)
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = ("code", "kind", "value", "min_subtotal", "starts_at", "ends_at", "max_uses", "is_active")
+    list_filter = ("kind", "is_active")
+    search_fields = ("code", "description")
 
 
 @admin.register(Product)
@@ -240,7 +248,7 @@ class OrderAdmin(admin.ModelAdmin):
     )
     readonly_fields = (
         "code", "order_number", "status", "payment_method", "payment_status", "subtotal",
-        "delivery_fee", "total", "eta_minutes", "created_at", "updated_at"
+        "delivery_fee", "coupon", "coupon_code", "discount", "total", "eta_minutes", "created_at", "updated_at"
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
@@ -257,7 +265,7 @@ class OrderAdmin(admin.ModelAdmin):
             )
         }),
         ("الدفع", {"fields": ("payment_method", "payment_status")}),
-        ("الإجماليات", {"fields": ("subtotal", "delivery_fee", "total")}),
+        ("الإجماليات", {"fields": ("subtotal", "coupon_code", "discount", "delivery_fee", "total")}),
     )
 
     def transition_selected(self, request, queryset, status):

@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     BranchListView,
     CategoryListView,
+    CouponCheckView,
     DeliveryZoneListView,
     OrderCreateView,
     OrderTrackingView,
@@ -17,6 +18,8 @@ from .views_auth import CsrfView, LoginView, LogoutView, MeView
 from .views_manage import (
     ManageBranchListView,
     ManageBranchUpdateView,
+    ManageCouponDetailView,
+    ManageCouponListView,
     ManageDeliveryZoneDetailView,
     ManageDeliveryZoneListView,
     ManageOrderDetailView,
@@ -35,6 +38,9 @@ urlpatterns = [
     path("products/", ProductListView.as_view(), name="products"),
     path("products/<slug:slug>/", ProductDetailView.as_view(), name="product-detail"),
     path("branches/", BranchListView.as_view(), name="branches"),
+    path("coupons/check/", CouponCheckView.as_view(), name="coupon-check"),
+    path("manage/coupons/", ManageCouponListView.as_view(), name="manage-coupons"),
+    path("manage/coupons/<int:pk>/", ManageCouponDetailView.as_view(), name="manage-coupon-detail"),
     path("delivery-zones/", DeliveryZoneListView.as_view(), name="delivery-zones"),
     path("orders/", OrderCreateView.as_view(), name="orders-create"),
     path(

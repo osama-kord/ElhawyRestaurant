@@ -7,7 +7,8 @@ import { OrderSummary } from '../components/OrderSummary';
 import { DeliveryZonePicker } from '../components/DeliveryZonePicker';
 import { StoreClosedBanner } from '../components/StoreStatus';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../lib/api';
+import { ApiError, fieldErrors } from '../lib/api';
+import { rememberOrder } from '../lib/recentOrders';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { queryKeys, useBranches, useCreateOrder, useCreatePaymobCheckout, useSettings, errorMessage } from '../hooks/useApi';
@@ -34,7 +35,7 @@ const newIdempotencyKey = () => (typeof crypto !== 'undefined' && 'randomUUID' i
 export function CheckoutPage() {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
-  const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart, deliveryZone } = useCart();
+  const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart, deliveryZone, coupon, setCoupon } = useCart();
   const queryClient = useQueryClient();
   const { data: branches } = useBranches();
   const { data: settings } = useSettings();
@@ -111,8 +112,10 @@ export function CheckoutPage() {
         payment_method: payment,
         notes,
         items: items.map((item) => ({ product_id: item.product.id, quantity: item.quantity, option_ids: item.options.map((option) => option.id) })),
+        ...(coupon && !totals.couponShortfall ? { coupon_code: coupon.code } : {}),
       } });
       saveProfile(fields);
+      rememberOrder(order, items);
       idempotencyKey.current = newIdempotencyKey();
       if (payment === 'paymob') {
         clearCart();
@@ -129,6 +132,13 @@ export function CheckoutPage() {
     } catch (error) {
       // 409 = the restaurant closed or paused while the customer was filling the form.
       if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: queryKeys.settings });
+      const couponProblem = fieldErrors(error).coupon_code;
+      if (couponProblem) {
+        // e.g. "you already used this code": drop it so the customer can still order at full price.
+        setCoupon(null);
+        setFormError(`${couponProblem} ${language === 'ar' ? 'شلنا الكود، راجع الإجمالي وأكد تاني.' : 'We removed the code; check the total and confirm again.'}`);
+        return;
+      }
       setFormError(errorMessage(error));
     }
   };

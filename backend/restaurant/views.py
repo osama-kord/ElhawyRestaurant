@@ -25,6 +25,7 @@ from .models import Branch, Category, DeliveryZone, Order, Product, RestaurantSe
 from .serializers import (
     BranchSerializer,
     CategorySerializer,
+    CouponCheckSerializer,
     DeliveryZoneSerializer,
     OrderCreateSerializer,
     OrderDetailSerializer,
@@ -51,6 +52,11 @@ class PaymentCreationThrottle(ScopedRateThrottle):
 
 class PaymentWebhookThrottle(ScopedRateThrottle):
     scope = "payment_webhook"
+
+
+class CouponCheckThrottle(ScopedRateThrottle):
+    # Low enough that guessing codes by brute force is impractical.
+    scope = "coupon_check"
 
 
 class PublicCacheMixin:
@@ -178,6 +184,23 @@ class DeliveryZoneListView(PublicCacheMixin, generics.ListAPIView):
 
     def get_queryset(self):
         return DeliveryZone.objects.filter(is_active=True)
+
+
+class CouponCheckView(APIView):
+    """POST {code, subtotal, phone?} → the discount that code gives right now, or 400 with a reason."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    throttle_classes = [CouponCheckThrottle]
+    throttle_scope = "coupon_check"
+
+    @extend_schema(request=CouponCheckSerializer, responses={200: CouponCheckSerializer})
+    def post(self, request):
+        serializer = CouponCheckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        response = Response(serializer.data)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class BranchListView(PublicCacheMixin, generics.ListAPIView):

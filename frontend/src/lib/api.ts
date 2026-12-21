@@ -3,7 +3,10 @@ import type {
   AuthUser,
   Branch,
   Category,
+  AppliedCoupon,
   DeliveryZone,
+  ManageCoupon,
+  ManageCouponInput,
   ManageBranch,
   ManageDeliveryZone,
   ManageDeliveryZoneInput,
@@ -23,6 +26,25 @@ import type {
 
 const configuredBase = import.meta.env.VITE_API_URL as string | undefined;
 export const API_BASE = (configuredBase || '/api').replace(/\/$/, '');
+
+/** First human message inside DRF field errors, e.g. {items: {"0": {option_ids: ["…"]}}}. */
+export const firstFieldMessage = (details: unknown): string => {
+  if (typeof details === 'string') return details;
+  if (Array.isArray(details)) {
+    for (const entry of details) { const found = firstFieldMessage(entry); if (found) return found; }
+    return '';
+  }
+  if (details && typeof details === 'object') {
+    for (const entry of Object.values(details as Record<string, unknown>)) { const found = firstFieldMessage(entry); if (found) return found; }
+  }
+  return '';
+};
+
+/** Error messages per field, e.g. fieldErrors(error).coupon_code. */
+export const fieldErrors = (error: unknown): Record<string, string> => {
+  if (!(error instanceof ApiError) || !error.details || typeof error.details !== 'object' || Array.isArray(error.details)) return {};
+  return Object.fromEntries(Object.entries(error.details as Record<string, unknown>).map(([key, value]) => [key, firstFieldMessage(value)]).filter(([, value]) => value));
+};
 
 export class ApiError extends Error {
   status: number;
@@ -83,7 +105,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
       ? String(data.detail)
       : data.message
         ? String(data.message)
-        : `حدث خطأ أثناء تنفيذ الطلب (${response.status}).`;
+        : firstFieldMessage(details) || `حدث خطأ أثناء تنفيذ الطلب (${response.status}).`;
     throw new ApiError(message, response.status, details);
   }
 
@@ -129,6 +151,14 @@ export const api = {
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     }),
   deliveryZones: () => request<DeliveryZone[] | ApiList<DeliveryZone>>('/delivery-zones/').then((data) => (Array.isArray(data) ? data : data.results)),
+  checkCoupon: (code: string, subtotal: number, phone = '') =>
+    request<AppliedCoupon>('/coupons/check/', { method: 'POST', body: JSON.stringify({ code, subtotal: subtotal.toFixed(2), phone }) }),
+  manageCoupons: () => request<ManageCoupon[]>('/manage/coupons/'),
+  manageCreateCoupon: (coupon: ManageCouponInput) =>
+    request<ManageCoupon>('/manage/coupons/', { method: 'POST', body: JSON.stringify(coupon) }),
+  manageUpdateCoupon: (id: number, patch: ManageCouponInput) =>
+    request<ManageCoupon>(`/manage/coupons/${id}/`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  manageDeleteCoupon: (id: number) => request<void>(`/manage/coupons/${id}/`, { method: 'DELETE' }),
   manageZones: () => request<ManageDeliveryZone[]>('/manage/delivery-zones/'),
   manageCreateZone: (zone: ManageDeliveryZoneInput) =>
     request<ManageDeliveryZone>('/manage/delivery-zones/', { method: 'POST', body: JSON.stringify(zone) }),

@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from .models import Branch, DeliveryZone, Order, Product, RestaurantSettings
+from .models import Branch, Coupon, DeliveryZone, Order, Product, RestaurantSettings
 
 
 class OrderStatusUpdateSerializer(serializers.Serializer):
@@ -116,3 +116,42 @@ class ManageDeliveryZoneSerializer(serializers.ModelSerializer):
         if queryset.exists():
             raise serializers.ValidationError("توجد منطقة بنفس الاسم.")
         return value
+
+
+class ManageCouponSerializer(serializers.ModelSerializer):
+    # Annotated by the view: orders that used the code, excluding cancelled ones.
+    uses_count = serializers.IntegerField(read_only=True, default=0)
+    discount_total = serializers.DecimalField(
+        max_digits=12, decimal_places=2, read_only=True, default=Decimal("0.00")
+    )
+
+    class Meta:
+        model = Coupon
+        fields = [
+            "id", "code", "description", "kind", "value", "max_discount", "min_subtotal",
+            "starts_at", "ends_at", "max_uses", "max_uses_per_phone", "is_active",
+            "created_at", "uses_count", "discount_total",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_code(self, value: str) -> str:
+        value = value.strip().upper()
+        if not value.replace("-", "").replace("_", "").isalnum() or not value.isascii():
+            raise serializers.ValidationError("الكود حروف إنجليزي وأرقام بس، من غير مسافات.")
+        queryset = Coupon.objects.filter(code=value)
+        if self.instance is not None:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("فيه كوبون بنفس الكود.")
+        return value
+
+    def validate(self, attrs: dict) -> dict:
+        kind = attrs.get("kind", getattr(self.instance, "kind", "percent"))
+        value = attrs.get("value", getattr(self.instance, "value", None))
+        if kind == "percent" and value is not None and value > 100:
+            raise serializers.ValidationError({"value": "النسبة لازم تكون من 1 لـ 100."})
+        starts = attrs.get("starts_at", getattr(self.instance, "starts_at", None))
+        ends = attrs.get("ends_at", getattr(self.instance, "ends_at", None))
+        if starts and ends and ends <= starts:
+            raise serializers.ValidationError({"ends_at": "تاريخ النهاية لازم يكون بعد البداية."})
+        return attrs

@@ -143,7 +143,39 @@ export interface OrderPayload {
   fulfillment_type: FulfillmentType;
   payment_method: PaymentMethod;
   items: Array<{ product_id: number; quantity: number; option_ids: number[] }>;
+  coupon_code?: string;
 }
+
+/** Rules of an applied promo code, as returned by POST /coupons/check/. */
+export interface AppliedCoupon {
+  code: string;
+  description: string;
+  kind: 'percent' | 'fixed';
+  value: string;
+  max_discount: string | null;
+  min_subtotal: string;
+  discount: string;
+}
+
+export interface ManageCoupon {
+  id: number;
+  code: string;
+  description: string;
+  kind: 'percent' | 'fixed';
+  value: string;
+  max_discount: string | null;
+  min_subtotal: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  max_uses: number | null;
+  max_uses_per_phone: number | null;
+  is_active: boolean;
+  created_at: string;
+  uses_count: number;
+  discount_total: string;
+}
+
+export type ManageCouponInput = Partial<Omit<ManageCoupon, 'id' | 'created_at' | 'uses_count' | 'discount_total'>>;
 
 export interface OrderItem {
   id: number;
@@ -180,6 +212,8 @@ export interface OrderResponse {
   total: number | string;
   subtotal?: number | string;
   delivery_fee?: number | string;
+  discount?: number | string;
+  coupon_code?: string;
   branch_name?: string | null;
   customer_name?: string;
   phone?: string;
@@ -219,6 +253,8 @@ export interface ManageOrder {
   payment_status: PaymentStatus;
   subtotal: number | string;
   delivery_fee: number | string;
+  discount?: number | string;
+  coupon_code?: string;
   total: number | string;
   currency: string;
   status: OrderStatus;

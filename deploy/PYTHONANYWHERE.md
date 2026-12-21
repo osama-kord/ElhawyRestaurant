@@ -41,3 +41,25 @@ cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py crea
 ابني الفرونت على جهازك (`bash deploy/build_frontend.sh`) واعمل commit وpush، وبعدين على PythonAnywhere شغّل `bash ~/ElhawyRestaurant/deploy/pythonanywhere_setup.sh`.
 
 > ملاحظة: الحساب المجاني على PythonAnywhere بيمنع الاتصال بأغلب المواقع الخارجية، فالدفع بـ Paymob وإشعارات واتساب مش هيشتغلوا عليه.
+
+## نسخة احتياطية يومية (مهم)
+من تبويب **Tasks** في PythonAnywhere اعمل Scheduled task يومية (مثلًا الساعة 5 الصبح) بالأمر ده:
+```bash
+cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py backup_db --keep 14
+```
+النسخ بتتحفظ في `backend/backups/` (آخر 14 يوم). للاسترجاع:
+```bash
+cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py loaddata backups/<اسم الملف>.json.gz
+```
+
+## النقل لـ PostgreSQL (لما الحساب يبقى مدفوع)
+1. خد نسخة: `python manage.py backup_db`
+2. فعّل PostgreSQL من تبويب **Databases** وحط الرابط في `backend/.env` بدل `USE_SQLITE=1`:
+   `DATABASE_URL=postgres://USER:PASSWORD@HOST:PORT/DBNAME`
+3. `python manage.py migrate` وبعدين `python manage.py loaddata backups/<آخر نسخة>.json.gz`
+4. Reload من تبويب Web.
+
+الخطوات دي اتجربت محليًا: كل البيانات اتنقلت من SQLite لـ PostgreSQL 16 بنفس الأعداد، والاختبارات كلها ناجحة على PostgreSQL.
+
+## كوبونات الخصم
+من لوحة التحكم ← **الكوبونات**. الخصم على الأكل بس (مش التوصيل)، وتقدر تحدد أقصى خصم، أقل طلب، آخر يوم، وعدد مرات الاستخدام لكل رقم.

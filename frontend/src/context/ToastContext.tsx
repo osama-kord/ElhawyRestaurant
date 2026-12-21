@@ -17,7 +17,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback((id: number) => setMessages((current) => current.filter((item) => item.id !== id)), []);
   const toast = useCallback((message: string, tone: ToastMessage['tone'] = 'success') => {
     const id = Date.now() + Math.random();
-    setMessages((current) => [...current.slice(-2), { id, message, tone }]);
+    // Repeating the same message (e.g. "added to cart" x3) refreshes it instead of stacking copies.
+    setMessages((current) => [...current.filter((item) => item.message !== message || item.tone !== tone).slice(-2), { id, message, tone }]);
     window.setTimeout(() => dismiss(id), 3600);
   }, [dismiss]);
 

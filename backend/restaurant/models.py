@@ -347,6 +347,75 @@ class DeliveryZone(models.Model):
         super().save(*args, **kwargs)
 
 
+class Coupon(models.Model):
+    """Promo code: a percentage or fixed amount off the items (never off delivery)."""
+
+    KIND_CHOICES = (("percent", "نسبة مئوية"), ("fixed", "مبلغ ثابت"))
+
+    code = models.CharField(
+        max_length=32, unique=True, validators=[validate_non_blank],
+        help_text="حروف إنجليزي وأرقام، مثال HAWY10. بيتحفظ كابيتال.",
+    )
+    description = models.CharField(max_length=120, blank=True)
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES, default="percent")
+    value = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="النسبة (1-100) أو المبلغ بالجنيه.",
+    )
+    max_discount = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="أقصى خصم للكوبونات بالنسبة. فاضي = من غير حد.",
+    )
+    min_subtotal = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    starts_at = models.DateTimeField(blank=True, null=True)
+    ends_at = models.DateTimeField(blank=True, null=True)
+    max_uses = models.PositiveIntegerField(
+        blank=True, null=True, help_text="عدد مرات الاستخدام الكلي. فاضي = مفتوح."
+    )
+    max_uses_per_phone = models.PositiveIntegerField(
+        blank=True, null=True, default=1, help_text="لكل رقم موبايل. فاضي = مفتوح."
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "كوبون خصم"
+        verbose_name_plural = "كوبونات الخصم"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["percent", "fixed"]), name="coupon_valid_kind"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(kind="percent") | models.Q(value__lte=100),
+                name="coupon_percent_max_100",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ends_at__isnull=True) | models.Q(starts_at__isnull=True)
+                | models.Q(ends_at__gt=models.F("starts_at")),
+                name="coupon_valid_window",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.code
+
+    def clean(self) -> None:
+        super().clean()
+        if self.kind == "percent" and self.value is not None and self.value > 100:
+            raise ValidationError({"value": "النسبة لازم تكون من 1 لـ 100."})
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "تاريخ النهاية لازم يكون بعد البداية."})
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+
 class Order(models.Model):
     FULFILLMENT_CHOICES = (
         ("delivery", "توصيل"),
@@ -398,6 +467,10 @@ class Order(models.Model):
         DeliveryZone, on_delete=models.SET_NULL, blank=True, null=True,
         related_name="orders",
     )
+    coupon = models.ForeignKey(
+        Coupon, on_delete=models.SET_NULL, blank=True, null=True, related_name="orders"
+    )
+    coupon_code = models.CharField(max_length=32, blank=True)
     fulfillment_type = models.CharField(
         max_length=12, choices=FULFILLMENT_CHOICES, default="delivery"
     )
@@ -413,6 +486,10 @@ class Order(models.Model):
         validators=[MinValueValidator(Decimal("0.00"))],
     )
     delivery_fee = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    discount = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
     )
@@ -442,6 +519,10 @@ class Order(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(total__gte=0), name="order_total_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount__gte=0) & models.Q(discount__lte=models.F("subtotal")),
+                name="order_discount_within_subtotal",
             ),
             models.CheckConstraint(
                 condition=models.Q(fulfillment_type__in=["delivery", "pickup"]),
@@ -489,8 +570,8 @@ class Order(models.Model):
                 raise ValidationError({"area": "المنطقة مطلوبة لخدمة التوصيل."})
         elif self.fulfillment_type == "pickup" and self.branch_id is None:
             raise ValidationError({"branch": "اختر فرعًا لاستلام الطلب."})
-        if self.total != self.subtotal + self.delivery_fee:
-            raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي قيمة الأصناف ورسوم التوصيل."})
+        if self.total != self.subtotal - self.discount + self.delivery_fee:
+            raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي الأصناف ناقص الخصم زائد التوصيل."})
 
     def save(self, *args, **kwargs):
         if not self.code:
@@ -498,6 +579,7 @@ class Order(models.Model):
         self.phone = normalize_phone(self.phone)
         self.subtotal = quantize_money(self.subtotal)
         self.delivery_fee = quantize_money(self.delivery_fee)
+        self.discount = quantize_money(self.discount)
         self.total = quantize_money(self.total)
         super().save(*args, **kwargs)
 
