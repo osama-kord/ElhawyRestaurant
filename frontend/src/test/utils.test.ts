@@ -4,8 +4,8 @@ import { calculateCartTotals, formatPrice, sortProducts, whatsappUrl } from '../
 import type { CartItem } from '../types';
 
 const items: CartItem[] = [
-  { product: demoProducts[0], quantity: 2 },
-  { product: demoProducts[7], quantity: 1 },
+  { key: String(demoProducts[0].id), product: demoProducts[0], quantity: 2, options: [] },
+  { key: String(demoProducts[7].id), product: demoProducts[7], quantity: 1, options: [] },
 ];
 
 describe('cart totals', () => {
@@ -25,7 +25,7 @@ describe('cart totals', () => {
   });
 
   it('reports the remaining minimum without charging delivery on an empty cart', () => {
-    const totals = calculateCartTotals([{ product: demoProducts[9], quantity: 1 }], { delivery_fee: 25, minimum_order: 150 }, 'delivery');
+    const totals = calculateCartTotals([{ key: 'x', product: demoProducts[9], quantity: 1, options: [] }], { delivery_fee: 25, minimum_order: 150 }, 'delivery');
     expect(totals.subtotal).toBe(30);
     expect(totals.deliveryFee).toBe(25);
     expect(totals.total).toBe(55);

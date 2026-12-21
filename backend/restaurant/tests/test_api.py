@@ -1,3 +1,4 @@
+from datetime import time
 from decimal import Decimal
 from io import StringIO
 from unittest.mock import patch
@@ -23,6 +24,7 @@ from restaurant.views import OrderCreationThrottle
 class PublicEndpointTests(APITestCase):
     def setUp(self):
         self.settings = RestaurantSettings.objects.create(
+            opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour
             name="مطعم الحاوي",
             tagline="نكهة النار",
             phone="01000000000",
@@ -173,6 +175,7 @@ class PublicEndpointTests(APITestCase):
 class OrderAPITests(APITestCase):
     def setUp(self):
         self.settings = RestaurantSettings.objects.create(
+            opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour
             name="مطعم الحاوي", phone="01000000000", whatsapp="01000000000",
             delivery_fee=Decimal("35.00"), minimum_order=Decimal("150.00"),
             currency="EGP",

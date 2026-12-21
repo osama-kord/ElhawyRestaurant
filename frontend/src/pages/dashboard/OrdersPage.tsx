@@ -7,6 +7,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../context/ToastContext';
 import type { ManageOrder, OrderStatus } from '../../types';
 import { formatPrice, whatsappUrl } from '../../lib/utils';
+import { Switch } from './Switch';
 import styles from './Dashboard.module.css';
 
 const STATUS_TABS: Array<{ value: OrderStatus | ''; label: string }> = [
@@ -116,13 +117,18 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
           <span className={styles.orderTime}>{formatTime(order.created_at)}</span>
         </div>
         {order.fulfillment_type === 'delivery' && (
-          <p className={styles.metaRow}>{order.area} — {order.address}</p>
+          <p className={styles.metaRow}>{order.delivery_zone_name && order.delivery_zone_name !== order.area ? `${order.delivery_zone_name} · ` : ''}{order.area} — {order.address}</p>
         )}
       </div>
       <ul className={styles.itemsList}>
         {order.items.map((item) => (
           <li key={item.id} className={styles.itemRow}>
-            <span>{item.quantity} × {item.product_name}</span>
+            <span>
+              {item.quantity} × {item.product_name}
+              {item.options && item.options.length > 0 && (
+                <small className={styles.itemOptions}>{item.options.map((option) => option.name).join(' · ')}</small>
+              )}
+            </span>
             <span>{formatMoney(item.line_total, order.currency)}</span>
           </li>
         ))}
@@ -210,6 +216,7 @@ export function DashboardOrdersPage() {
 
   return (
     <section>
+      <AcceptingOrdersToggle />
       <div className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>الطلبات</h1>
@@ -292,5 +299,32 @@ export function DashboardOrdersPage() {
         </div>
       )}
     </section>
+  );
+}
+/** One-tap "pause new orders" for rush hours; mirrors the setting on the settings page. */
+function AcceptingOrdersToggle() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const settings = useQuery({ queryKey: ['manage', 'settings'], queryFn: api.manageSettings, refetchInterval: 60_000 });
+  const toggle = useMutation({
+    mutationFn: (accepting: boolean) => api.manageSettingsPatch({ is_accepting_orders: accepting }),
+    onSuccess: (_data, accepting) => {
+      toast(accepting ? 'رجعنا نستقبل طلبات.' : 'الطلبات الجديدة اتوقفت مؤقتًا.');
+      queryClient.invalidateQueries({ queryKey: ['manage', 'settings'] });
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+    },
+    onError: (error) => toast(errorMessage(error), 'error'),
+  });
+  if (!settings.data) return null;
+  const accepting = settings.data.is_accepting_orders !== false;
+  const status = settings.data.status;
+  return (
+    <div className={`${styles.acceptBar} ${accepting ? styles.acceptOn : styles.acceptOff}`} data-testid="accepting-toggle">
+      <div>
+        <strong>{accepting ? 'بنستقبل طلبات' : 'الطلبات متوقفة'}</strong>
+        {status && !status.is_open && <small>المطعم خارج مواعيد العمل دلوقتي</small>}
+      </div>
+      <Switch checked={accepting} onChange={(checked) => toggle.mutate(checked)} label="استقبال الطلبات" disabled={toggle.isPending} />
+    </div>
   );
 }

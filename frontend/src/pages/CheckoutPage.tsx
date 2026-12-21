@@ -4,10 +4,14 @@ import { AlertCircle, ArrowLeft, Banknote, Bike, Check, CreditCard, LoaderCircle
 import { EmptyState } from '../components/EmptyState';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { OrderSummary } from '../components/OrderSummary';
+import { DeliveryZonePicker } from '../components/DeliveryZonePicker';
+import { StoreClosedBanner } from '../components/StoreStatus';
+import { useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useBranches, useCreateOrder, useCreatePaymobCheckout, useSettings, errorMessage } from '../hooks/useApi';
-import { cx, normalizePhone } from '../lib/utils';
+import { queryKeys, useBranches, useCreateOrder, useCreatePaymobCheckout, useSettings, errorMessage } from '../hooks/useApi';
+import { cx, isLineAvailable, normalizePhone } from '../lib/utils';
 import type { PaymentMethod } from '../types';
 import styles from './CheckoutPage.module.css';
 
@@ -30,10 +34,15 @@ const newIdempotencyKey = () => (typeof crypto !== 'undefined' && 'randomUUID' i
 export function CheckoutPage() {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
-  const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart } = useCart();
+  const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart, deliveryZone } = useCart();
+  const queryClient = useQueryClient();
   const { data: branches } = useBranches();
   const { data: settings } = useSettings();
   const onlinePayment = settings.online_payment_enabled === true;
+  const usesZones = settings.has_delivery_zones === true;
+  const acceptingOrders = settings.status?.accepting_orders !== false;
+  const [zoneError, setZoneError] = useState('');
+  useEffect(() => { if (deliveryZone) setZoneError(''); }, [deliveryZone]);
   const createOrder = useCreateOrder();
   const createPaymobCheckout = useCreatePaymobCheckout();
   const [fields, setFields] = useState<CheckoutFields>(readProfile);
@@ -58,7 +67,7 @@ export function CheckoutPage() {
     if (fields.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())) next.email = t('invalidEmail');
     if (fulfillmentType === 'delivery') {
       if (fields.address.trim().length < 5) next.address = t('deliveryAddressRequired');
-      if (!fields.area.trim()) next.area = t('deliveryAddressRequired');
+      if (!usesZones && !fields.area.trim()) next.area = t('deliveryAddressRequired');
     } else if (!fields.branch) next.branch = t('branchRequired');
     return next;
   };
@@ -66,17 +75,25 @@ export function CheckoutPage() {
     event.preventDefault();
     const nextErrors = validate();
     setErrors(nextErrors);
+    const missingZone = fulfillmentType === 'delivery' && usesZones && !deliveryZone;
+    setZoneError(missingZone ? t('zoneRequired') : '');
     const firstInvalid = Object.keys(nextErrors)[0];
+    if (missingZone && !firstInvalid) {
+      const element = document.getElementById('checkout-zone');
+      element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element?.focus({ preventScroll: true });
+    }
     if (firstInvalid) {
       const id = { customer_name: 'checkout-name', phone: 'checkout-phone', email: 'checkout-email', address: 'checkout-address', area: 'checkout-area', branch: 'checkout-branch', notes: 'checkout-notes' }[firstInvalid as keyof CheckoutFields];
       const element = document.getElementById(id);
       element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       element?.focus({ preventScroll: true });
     }
-    if (Object.keys(nextErrors).length) { setFormError(language === 'ar' ? 'راجع البيانات المطلوبة قبل تأكيد الطلب.' : 'Please review the required fields.'); return; }
+    if (Object.keys(nextErrors).length || missingZone) { setFormError(language === 'ar' ? 'راجع البيانات المطلوبة قبل تأكيد الطلب.' : 'Please review the required fields.'); return; }
     if (!items.length || !totals.meetsMinimum) { setFormError(t('minOrderError')); return; }
     if (isProductsFallback || items.some((item) => item.product.id < 0)) { setFormError(t('serviceUnavailable')); return; }
-    if (items.some((item) => !item.product.is_available)) { setFormError(t('unavailable')); return; }
+    if (!items.every(isLineAvailable)) { setFormError(t('unavailable')); return; }
+    if (!acceptingOrders) { setFormError(t('closedOrderingTitle')); return; }
     setFormError('');
     // Per-item notes from the cart are folded into the order notes so the kitchen sees them.
     const itemNotes = items.filter((item) => item.note?.trim()).map((item) => `• ${item.product.name}: ${item.note!.trim()}`);
@@ -87,12 +104,13 @@ export function CheckoutPage() {
         phone: fields.phone.trim(),
         email: fields.email.trim(),
         address: fulfillmentType === 'delivery' ? fields.address.trim() : '',
-        area: fulfillmentType === 'delivery' ? fields.area.trim() : '',
+        area: fulfillmentType === 'delivery' ? (usesZones ? (deliveryZone?.name ?? '') : fields.area.trim()) : '',
+        delivery_zone: fulfillmentType === 'delivery' && deliveryZone ? deliveryZone.id : null,
         branch: fields.branch ? Number(fields.branch) : null,
         fulfillment_type: fulfillmentType,
         payment_method: payment,
         notes,
-        items: items.map((item) => ({ product_id: item.product.id, quantity: item.quantity })),
+        items: items.map((item) => ({ product_id: item.product.id, quantity: item.quantity, option_ids: item.options.map((option) => option.id) })),
       } });
       saveProfile(fields);
       idempotencyKey.current = newIdempotencyKey();
@@ -109,20 +127,23 @@ export function CheckoutPage() {
       }
       navigate(`/order-success/${encodeURIComponent(order.order_number)}`, { replace: true, state: { order } });
     } catch (error) {
+      // 409 = the restaurant closed or paused while the customer was filling the form.
+      if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: queryKeys.settings });
       setFormError(errorMessage(error));
     }
   };
-  const submitDisabled = createOrder.isPending || createPaymobCheckout.isPending || redirecting || isProductsFallback || !items.length || !totals.meetsMinimum || items.some((item) => !item.product.is_available);
+  const submitDisabled = createOrder.isPending || createPaymobCheckout.isPending || redirecting || isProductsFallback || !items.length || !totals.meetsMinimum || !items.every(isLineAvailable) || !acceptingOrders;
   const formErrorId = useMemo(() => `checkout-error-${Date.now()}`, []);
 
   if (!items.length) return <section className="pageBody"><div className="container"><EmptyState icon={ShoppingBag} title={t('emptyCart')} text={t('emptyCartText')} action={<Link to="/menu" className="btn btnPrimary"><ArrowLeft size={17} />{t('continueShopping')}</Link>} /></div></section>;
 
   return (
     <>
-      <section className="pageHero"><div className="container pageHeroContent"><span className="eyebrow">SECURE CHECKOUT</span><h1>{t('checkout')}</h1><p>{language === 'ar' ? 'خطوة أخيرة.. وطلبك يبدأ من المطبخ.' : 'One last step, then your order starts in the kitchen.'}</p></div></section>
+      <section className="pageHero"><div className="container pageHeroContent"><span className="eyebrow">{language === 'ar' ? 'دفع آمن' : 'SECURE CHECKOUT'}</span><h1>{t('checkout')}</h1><p>{language === 'ar' ? 'خطوة أخيرة.. وطلبك يبدأ من المطبخ.' : 'One last step, then your order starts in the kitchen.'}</p></div></section>
       <section className="pageBody"><div className="container">
         <div className={styles.steps} aria-label={t('checkout')}><span className={styles.done}><Check size={14} />{t('cart')}</span><i /><span className={styles.current}><b>2</b>{t('checkout')}</span><i /><span><b>3</b>{t('orderSuccess')}</span></div>
         {isProductsFallback && <OfflineNotice />}
+        <StoreClosedBanner />
         <form className={styles.layout} onSubmit={submit} noValidate>
           <div className={styles.formColumn}>
             <section className={styles.formSection}><div className={styles.sectionTitle}><span><UserRound size={20} /></span><div><h2>{t('contactInfo')}</h2><p>{language === 'ar' ? 'هنستخدم البيانات دي لتأكيد الطلب والتواصل معاك.' : 'We will use these details to confirm and deliver your order.'}</p></div></div><div className="formGrid">
@@ -135,7 +156,7 @@ export function CheckoutPage() {
               <button type="button" role="radio" aria-checked={fulfillmentType === 'delivery'} className={cx(styles.choice, fulfillmentType === 'delivery' && styles.selected)} onClick={() => setFulfillmentType('delivery')}><Bike size={23} /><strong>{t('delivery')}</strong><small>{language === 'ar' ? 'طلبك يوصلك سخن' : 'Hot at your door'}</small><i>{fulfillmentType === 'delivery' && <Check size={12} />}</i></button>
               <button type="button" role="radio" aria-checked={fulfillmentType === 'pickup'} className={cx(styles.choice, fulfillmentType === 'pickup' && styles.selected)} onClick={() => setFulfillmentType('pickup')}><Store size={23} /><strong>{t('pickup')}</strong><small>{language === 'ar' ? 'من غير رسوم توصيل' : 'No delivery fee'}</small><i>{fulfillmentType === 'pickup' && <Check size={12} />}</i></button>
             </div>
-            {fulfillmentType === 'delivery' ? <div className="formGrid"><div className="field full"><label htmlFor="checkout-address">{t('address')}</label><input id="checkout-address" value={fields.address} onChange={(event) => setField('address', event.target.value)} autoComplete="street-address" placeholder={language === 'ar' ? 'الشارع، رقم العقار، الدور' : 'Street, building and floor'} aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'checkout-address-error' : undefined} />{errors.address && <span className="fieldError" id="checkout-address-error">{errors.address}</span>}</div><div className="field full"><label htmlFor="checkout-area">{t('area')}</label><input id="checkout-area" value={fields.area} onChange={(event) => setField('area', event.target.value)} autoComplete="address-level2" placeholder={language === 'ar' ? 'مثال: مدينة نصر' : 'e.g. Nasr City'} aria-invalid={Boolean(errors.area)} aria-describedby={errors.area ? 'checkout-area-error' : undefined} />{errors.area && <span className="fieldError" id="checkout-area-error">{errors.area}</span>}</div></div> : <div className="field"><label htmlFor="checkout-branch">{t('branch')}</label><select id="checkout-branch" value={fields.branch} onChange={(event) => setField('branch', event.target.value)} aria-invalid={Boolean(errors.branch)} aria-describedby={errors.branch ? 'checkout-branch-error' : undefined}><option value="">{t('chooseBranch')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>{errors.branch && <span className="fieldError" id="checkout-branch-error">{errors.branch}</span>}</div>}
+            {fulfillmentType === 'delivery' ? <div className="formGrid"><div className="field full"><label htmlFor="checkout-address">{t('address')}</label><input id="checkout-address" value={fields.address} onChange={(event) => setField('address', event.target.value)} autoComplete="street-address" placeholder={language === 'ar' ? 'الشارع، رقم العقار، الدور' : 'Street, building and floor'} aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'checkout-address-error' : undefined} />{errors.address && <span className="fieldError" id="checkout-address-error">{errors.address}</span>}</div>{usesZones ? <div className="full"><DeliveryZonePicker id="checkout-zone" error={zoneError} /></div> : <div className="field full"><label htmlFor="checkout-area">{t('area')}</label><input id="checkout-area" value={fields.area} onChange={(event) => setField('area', event.target.value)} autoComplete="address-level2" placeholder={language === 'ar' ? 'مثال: مدينة نصر' : 'e.g. Nasr City'} aria-invalid={Boolean(errors.area)} aria-describedby={errors.area ? 'checkout-area-error' : undefined} />{errors.area && <span className="fieldError" id="checkout-area-error">{errors.area}</span>}</div>}</div> : <div className="field"><label htmlFor="checkout-branch">{t('branch')}</label><select id="checkout-branch" value={fields.branch} onChange={(event) => setField('branch', event.target.value)} aria-invalid={Boolean(errors.branch)} aria-describedby={errors.branch ? 'checkout-branch-error' : undefined}><option value="">{t('chooseBranch')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>{errors.branch && <span className="fieldError" id="checkout-branch-error">{errors.branch}</span>}</div>}
             </section>
 
             <section className={styles.formSection}><div className={styles.sectionTitle}><span><CreditCard size={20} /></span><div><h2>{t('payment')}</h2><p>{onlinePayment ? (language === 'ar' ? 'اختار الدفع أونلاين بأمان أو عند الاستلام.' : 'Pay securely online or choose payment on arrival.') : (language === 'ar' ? 'ادفع براحتك عند الاستلام.' : 'Pay when your order arrives.')}</p></div></div><div className={styles.payments} role="radiogroup" aria-label={t('payment')}>

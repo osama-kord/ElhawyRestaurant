@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from datetime import time
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -24,6 +25,7 @@ from .validators import (
     validate_opening_hours,
     validate_phone,
     validate_tags,
+    validate_weekdays,
 )
 
 
@@ -61,6 +63,18 @@ class RestaurantSettings(models.Model):
         validators=[MinValueValidator(Decimal("0.01"))],
     )
     currency = models.CharField(max_length=3, default="EGP")
+    # Structured hours drive the live "open now" badge and order acceptance.
+    # A closing time at or before the opening time means the shift ends after midnight.
+    opens_at = models.TimeField(default=time(12, 0))
+    closes_at = models.TimeField(default=time(2, 0))
+    closed_days = models.JSONField(
+        default=list, blank=True, validators=[validate_weekdays],
+        help_text="أيام الإغلاق: 0=الاثنين … 6=الأحد.",
+    )
+    is_accepting_orders = models.BooleanField(
+        default=True, help_text="أوقف استقبال الطلبات مؤقتًا (زحمة أو عطل) بدون تعديل المواعيد."
+    )
+    pause_message = models.CharField(max_length=160, blank=True)
 
     class Meta:
         verbose_name = "إعدادات المطعم"
@@ -233,6 +247,106 @@ class Branch(OrderedModel):
         super().save(*args, **kwargs)
 
 
+class ProductOptionGroup(models.Model):
+    """A choice the customer makes for a dish, e.g. size (pick 1) or extras (pick up to 3)."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="option_groups")
+    name = models.CharField(max_length=80, validators=[validate_non_blank])
+    min_select = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(10)], help_text="0 = اختياري، 1 = إجباري."
+    )
+    max_select = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(10)]
+    )
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "مجموعة اختيارات"
+        verbose_name_plural = "مجموعات الاختيارات"
+        ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(max_select__gte=models.F("min_select")) & models.Q(max_select__gte=1),
+                name="option_group_select_range_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.product.name} — {self.name}"
+
+    def clean(self) -> None:
+        super().clean()
+        if self.max_select < self.min_select:
+            raise ValidationError({"max_select": "الحد الأقصى يجب ألا يقل عن الحد الأدنى."})
+
+
+class ProductOption(models.Model):
+    group = models.ForeignKey(ProductOptionGroup, on_delete=models.CASCADE, related_name="options")
+    name = models.CharField(max_length=80, validators=[validate_non_blank])
+    price_delta = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="المبلغ المضاف على سعر الصنف.",
+    )
+    is_available = models.BooleanField(default=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "اختيار"
+        verbose_name_plural = "الاختيارات"
+        ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price_delta__gte=0), name="product_option_price_nonnegative"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.price_delta = quantize_money(self.price_delta)
+        super().save(*args, **kwargs)
+
+
+class DeliveryZone(models.Model):
+    """Areas the restaurant delivers to, each with its own fee and travel time."""
+
+    name = models.CharField(max_length=100, validators=[validate_non_blank])
+    fee = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))]
+    )
+    minimum_order = models.DecimalField(
+        max_digits=10, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="اتركه فارغًا لاستخدام الحد الأدنى العام.",
+    )
+    extra_minutes = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(180)],
+        help_text="دقائق إضافية فوق وقت التوصيل العام لهذه المنطقة.",
+    )
+    is_active = models.BooleanField(default=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "منطقة توصيل"
+        verbose_name_plural = "مناطق التوصيل"
+        ordering = ["order", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["name"], name="delivery_zone_name_unique"),
+            models.CheckConstraint(condition=models.Q(fee__gte=0), name="delivery_zone_fee_nonnegative"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.fee = quantize_money(self.fee)
+        if self.minimum_order is not None:
+            self.minimum_order = quantize_money(self.minimum_order)
+        super().save(*args, **kwargs)
+
+
 class Order(models.Model):
     FULFILLMENT_CHOICES = (
         ("delivery", "توصيل"),
@@ -278,6 +392,10 @@ class Order(models.Model):
     notes = models.CharField(max_length=500, blank=True)
     branch = models.ForeignKey(
         Branch, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="orders",
+    )
+    delivery_zone = models.ForeignKey(
+        DeliveryZone, on_delete=models.SET_NULL, blank=True, null=True,
         related_name="orders",
     )
     fulfillment_type = models.CharField(
@@ -417,6 +535,9 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(100)]
     )
+    # Snapshot of chosen options: [{"group": "الحجم", "name": "نص كيلو", "price_delta": "120.00"}].
+    # unit_price already includes the option deltas.
+    options = models.JSONField(default=list, blank=True)
     line_total = models.DecimalField(
         max_digits=12, decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],

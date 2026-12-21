@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, ClipboardList, LogOut, MapPin, Settings, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Bike, ClipboardList, LogOut, MapPin, Settings, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import styles from './Dashboard.module.css';
 
@@ -8,6 +8,7 @@ const links = [
   { to: '/dashboard/stats', label: 'الإحصائيات', icon: BarChart3, end: false },
   { to: '/dashboard/menu', label: 'المنيو', icon: UtensilsCrossed, end: false },
   { to: '/dashboard/settings', label: 'الإعدادات', icon: Settings, end: false },
+  { to: '/dashboard/zones', label: 'المناطق', icon: Bike, end: false },
   { to: '/dashboard/branches', label: 'الفروع', icon: MapPin, end: false },
 ];
 

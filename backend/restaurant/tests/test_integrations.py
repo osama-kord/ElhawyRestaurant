@@ -1,3 +1,4 @@
+from datetime import time
 import io
 import json
 import urllib.error
@@ -35,6 +36,7 @@ from restaurant.services.whatsapp import (
 class WhatsAppServiceTests(TestCase):
     def setUp(self):
         RestaurantSettings.objects.create(
+            opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour
             name="مطعم الحاوي", phone="01000000000", whatsapp="01000000000"
         )
         category = Category.objects.create(name="المشويات", slug="grills")
@@ -188,6 +190,7 @@ PAYMOB_SETTINGS = {
 class PaymobServiceTests(TestCase):
     def setUp(self):
         RestaurantSettings.objects.create(
+            opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour
             name="مطعم الحاوي", phone="01000000000", whatsapp="01000000000"
         )
         category = Category.objects.create(name="المشويات", slug="grills")

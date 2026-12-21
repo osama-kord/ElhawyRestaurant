@@ -98,3 +98,16 @@
   .searchForm .btn { width: 100%; }
   .searchResult img { width: 2.85rem; height: 2.85rem; }
 }
+@media (max-width: 380px) {
+  .mainInner { gap: .35rem; }
+  .actions { gap: 0; }
+  .languageButton, .searchButton { width: 2.25rem; min-width: 2.25rem; }
+  .mobileMenu { width: 2.35rem; height: 2.35rem; }
+  .cartButton { width: 2.35rem; height: 2.35rem; }
+}
+.status { min-height: 1.5rem; padding: .1rem .55rem; font-size: .7rem; background: rgba(255,255,255,.08); color: var(--cream); }
+.bump { animation: cartBump .6s cubic-bezier(.3,1.6,.5,1); }
+.bump .cartBadge { animation: badgePop .5s ease; }
+@keyframes cartBump { 0% { transform: scale(1); } 30% { transform: scale(1.18) rotate(-8deg); } 60% { transform: scale(.94) rotate(4deg); } 100% { transform: scale(1); } }
+@keyframes badgePop { 0% { transform: scale(.4); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .bump, .bump .cartBadge { animation: none; } }

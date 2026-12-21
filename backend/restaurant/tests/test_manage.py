@@ -1,3 +1,4 @@
+from datetime import time
 from decimal import Decimal
 from datetime import datetime, time, timedelta
 
@@ -90,6 +91,7 @@ class ManageEndpointTests(APITestCase):
             username="customer", password="strong-pass-123", is_staff=False
         )
         RestaurantSettings.objects.create(
+            opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour
             name="مطعم الحاوي", phone="01000000000", whatsapp="01000000000",
             delivery_fee=Decimal("35.00"), minimum_order=Decimal("150.00"),
         )
@@ -313,6 +315,7 @@ class ManageStatsTests(APITestCase):
             username="owner", password="strong-pass-123", is_staff=True
         )
         RestaurantSettings.objects.create(
+            opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour
             name="مطعم الحاوي", phone="01000000000", whatsapp="01000000000",
             delivery_fee=Decimal("35.00"), minimum_order=Decimal("150.00"),
         )

@@ -3,7 +3,10 @@ import type {
   AuthUser,
   Branch,
   Category,
+  DeliveryZone,
   ManageBranch,
+  ManageDeliveryZone,
+  ManageDeliveryZoneInput,
   ManageBranchPatch,
   ManageOrder,
   ManageProduct,
@@ -125,6 +128,13 @@ export const api = {
       body: JSON.stringify(payload),
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     }),
+  deliveryZones: () => request<DeliveryZone[] | ApiList<DeliveryZone>>('/delivery-zones/').then((data) => (Array.isArray(data) ? data : data.results)),
+  manageZones: () => request<ManageDeliveryZone[]>('/manage/delivery-zones/'),
+  manageCreateZone: (zone: ManageDeliveryZoneInput) =>
+    request<ManageDeliveryZone>('/manage/delivery-zones/', { method: 'POST', body: JSON.stringify(zone) }),
+  manageUpdateZone: (id: number, patch: Partial<ManageDeliveryZoneInput>) =>
+    request<ManageDeliveryZone>(`/manage/delivery-zones/${id}/`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  manageDeleteZone: (id: number) => request<void>(`/manage/delivery-zones/${id}/`, { method: 'DELETE' }),
   createPaymobCheckout: (orderNumber: string) =>
     request<PaymentCheckoutResponse>(`/orders/${encodeURIComponent(orderNumber)}/payments/paymob/`, { method: 'POST' }),
   trackOrder: (orderNumber: string) =>

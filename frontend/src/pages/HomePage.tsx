@@ -8,6 +8,8 @@ import { ProductCard } from '../components/ProductCard';
 import { ProductGridSkeleton } from '../components/ProductGridSkeleton';
 import { SectionHeading } from '../components/SectionHeading';
 import styles from './HomePage.module.css';
+import { Eyebrow } from '../components/Eyebrow';
+import { StoreStatusBadge } from '../components/StoreStatus';
 
 export function HomePage() {
   const { t, language } = useLanguage();
@@ -31,6 +33,7 @@ export function HomePage() {
               <Link to="/menu" className="btn btnPrimary btnLg">{t('orderNow')}<ArrowLeft size={18} /></Link>
               <Link to="/menu" className="btn btnGhostLight btnLg">{t('exploreMenu')}<ArrowUpLeft size={17} /></Link>
             </div>
+            <StoreStatusBadge className={styles.heroStatus} />
             <div className={styles.heroTrust}><span><ShieldCheck size={17} />{t('freshDaily')}</span><span><Flame size={17} />{t('charcoal')}</span><span><Truck size={17} />{t('freeDelivery')}</span></div>
           </div>
           <div className={styles.heroVisual}>
@@ -108,7 +111,7 @@ export function HomePage() {
       <section className={styles.appSection}>
         <div className={`container ${styles.appInner}`}>
           <div className={styles.appIcon}><Smartphone size={43} strokeWidth={1.4} /><span><Flame size={19} fill="currentColor" /></span></div>
-          <div><span className="eyebrow">ELHAWY ONLINE</span><h2>{t('appTitle')}</h2><p>{t('appText')}</p></div>
+          <div><Eyebrow ar="الحاوي أونلاين" en="ELHAWY ONLINE" /><h2>{t('appTitle')}</h2><p>{t('appText')}</p></div>
           <div className={styles.appActions}><Link to="/menu" className="btn btnPrimary">{t('orderNow')}<ArrowLeft size={17} /></Link><Link to="/contact" className="btn btnGhostLight">{t('contact')}</Link></div>
         </div>
       </section>

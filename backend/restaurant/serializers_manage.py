@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from .models import Branch, Order, Product, RestaurantSettings
+from .models import Branch, DeliveryZone, Order, Product, RestaurantSettings
 
 
 class OrderStatusUpdateSerializer(serializers.Serializer):
@@ -59,13 +59,32 @@ class ManageProductUpdateSerializer(serializers.ModelSerializer):
 
 
 class ManageSettingsSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
+
     class Meta:
         model = RestaurantSettings
         fields = [
             "id", "name", "tagline", "phone", "whatsapp", "address",
             "opening_hours", "delivery_fee", "minimum_order", "currency",
+            "opens_at", "closes_at", "closed_days", "is_accepting_orders", "pause_message",
+            "status",
         ]
         read_only_fields = ["id"]
+
+    def get_status(self, obj) -> dict:
+        from .services.hours import hours_status
+
+        return hours_status(obj).as_dict()
+
+    def validate_closed_days(self, value):
+        from .validators import validate_weekdays
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        try:
+            validate_weekdays(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages)
+        return sorted(set(value))
 
 
 class ManageBranchSerializer(serializers.ModelSerializer):
@@ -78,3 +97,22 @@ class ManageBranchUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Branch
         fields = ["name", "address", "phone", "is_active", "order"]
+
+class ManageDeliveryZoneSerializer(serializers.ModelSerializer):
+    order_count = serializers.IntegerField(source="orders.count", read_only=True)
+
+    class Meta:
+        model = DeliveryZone
+        fields = [
+            "id", "name", "fee", "minimum_order", "extra_minutes", "is_active", "order",
+            "order_count",
+        ]
+
+    def validate_name(self, value: str) -> str:
+        value = value.strip()
+        queryset = DeliveryZone.objects.filter(name=value)
+        if self.instance is not None:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("توجد منطقة بنفس الاسم.")
+        return value

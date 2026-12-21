@@ -10,6 +10,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useCategories, useProducts } from '../hooks/useApi';
 import { cx, sortProducts } from '../lib/utils';
 import styles from './MenuPage.module.css';
+import { Eyebrow } from '../components/Eyebrow';
 
 export function MenuPage() {
   const { t, language } = useLanguage();
@@ -46,7 +47,7 @@ export function MenuPage() {
   return (
     <>
       <section className="pageHero">
-        <div className="container pageHeroContent"><span className="eyebrow">ELHAWY GRILL — {t('menu')}</span><h1>{t('menuTitle')}</h1><p>{t('menuSubtitle')}</p></div>
+        <div className="container pageHeroContent"><Eyebrow ar="قائمة الحاوي" en="ELHAWY GRILL — MENU" /><h1>{t('menuTitle')}</h1><p>{t('menuSubtitle')}</p></div>
       </section>
       <section className="pageBody">
         <div className="container">

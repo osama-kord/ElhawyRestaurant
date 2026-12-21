@@ -8,12 +8,21 @@ import { useDialog } from '../hooks/useDialog';
 import { useProducts, useSettings } from '../hooks/useApi';
 import { cx, formatOpeningHours, formatPrice, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import { Logo } from './Logo';
+import { StoreStatusBadge } from './StoreStatus';
 import { SmartImage } from './SmartImage';
 import styles from './Header.module.css';
 
 export function Header() {
   const { t, language, toggleLanguage } = useLanguage();
-  const { itemCount, totals } = useCart();
+  const { itemCount, totals, addSignal } = useCart();
+  // Replays the bump animation each time something is added (key change remounts the badge).
+  const [bumping, setBumping] = useState(false);
+  useEffect(() => {
+    if (!addSignal) return;
+    setBumping(true);
+    const timer = window.setTimeout(() => setBumping(false), 650);
+    return () => window.clearTimeout(timer);
+  }, [addSignal]);
   const { data: settings } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
@@ -76,7 +85,7 @@ export function Header() {
     <header ref={headerRef} className={styles.header}>
       <div className={styles.utilityBar}>
         <div className={`container ${styles.utilityInner}`}>
-          <span className={styles.fireNote}><Flame size={14} /> {language === 'ar' ? 'النار شغالة.. والطعم أحلى' : 'The grill is on'}</span>
+          {settings.status ? <StoreStatusBadge className={styles.status} /> : <span className={styles.fireNote}><Flame size={14} /> {language === 'ar' ? 'النار شغالة.. والطعم أحلى' : 'The grill is on'}</span>}
           <div className={styles.utilityLinks}>
             {openingHours && <span><Clock3 size={14} /> {openingHours}</span>}
             {hasPhone && <a href={`tel:${settings.phone}`}><Phone size={14} /> <bdi>{settings.phone}</bdi></a>}
@@ -95,9 +104,9 @@ export function Header() {
           <div className={styles.actions}>
             <button type="button" className={styles.searchButton} onClick={openSearch} aria-label={t('searchOpen')}><Search size={20} /><span>{t('search')}</span><kbd>/</kbd></button>
             <button type="button" className={styles.languageButton} onClick={toggleLanguage} aria-label={language === 'ar' ? 'Switch to English' : 'التبديل للعربية'}><Languages size={17} /><span>{t('language')}</span></button>
-            <Link to="/cart" className={styles.cartButton} aria-label={`${t('cart')} (${itemCount})`}>
+            <Link to="/cart" className={cx(styles.cartButton, bumping && styles.bump)} aria-label={`${t('cart')} (${itemCount})`} data-testid="header-cart">
               <ShoppingBag size={21} />
-              {itemCount > 0 && <span className={styles.cartBadge}>{itemCount > 99 ? '99+' : itemCount}</span>}
+              {itemCount > 0 && <span key={addSignal} className={styles.cartBadge}>{itemCount > 99 ? '99+' : itemCount}</span>}
             </Link>
           </div>
         </div>

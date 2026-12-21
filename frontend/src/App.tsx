@@ -18,6 +18,7 @@ import { DashboardMenuPage } from './pages/dashboard/MenuPage';
 import { DashboardOrdersPage } from './pages/dashboard/OrdersPage';
 import { DashboardSettingsPage } from './pages/dashboard/SettingsPage';
 import { DashboardStatsPage } from './pages/dashboard/StatsPage';
+import { DashboardZonesPage } from './pages/dashboard/ZonesPage';
 import { RequireStaff } from './pages/dashboard/RequireStaff';
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="menu" element={<DashboardMenuPage />} />
             <Route path="settings" element={<DashboardSettingsPage />} />
             <Route path="branches" element={<DashboardBranchesPage />} />
+            <Route path="zones" element={<DashboardZonesPage />} />
           </Route>
         </Route>
       </Route>

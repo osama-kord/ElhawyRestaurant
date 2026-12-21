@@ -21,16 +21,18 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
 
-from .models import Branch, Category, Order, Product, RestaurantSettings
+from .models import Branch, Category, DeliveryZone, Order, Product, RestaurantSettings
 from .serializers import (
     BranchSerializer,
     CategorySerializer,
+    DeliveryZoneSerializer,
     OrderCreateSerializer,
     OrderDetailSerializer,
     OrderTrackingSerializer,
     ProductSerializer,
     RestaurantSettingsSerializer,
 )
+from .services.hours import hours_status
 from .services.paymob import PaymobError, create_checkout, process_webhook
 from .services.whatsapp import enqueue_order_notifications
 
@@ -113,7 +115,7 @@ class ProductListView(PublicCacheMixin, generics.ListAPIView):
     def get_queryset(self):
         queryset = Product.objects.filter(
             is_active=True, category__is_active=True
-        ).select_related("category")
+        ).select_related("category").prefetch_related("option_groups__options")
         params = self.request.query_params
 
         category_slug = params.get("category", "").strip()
@@ -164,7 +166,18 @@ class ProductDetailView(PublicCacheMixin, generics.RetrieveAPIView):
     def get_queryset(self):
         return Product.objects.filter(
             is_active=True, category__is_active=True
-        ).select_related("category")
+        ).select_related("category").prefetch_related("option_groups__options")
+
+
+class DeliveryZoneListView(PublicCacheMixin, generics.ListAPIView):
+    serializer_class = DeliveryZoneSerializer
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicReadThrottle]
+    throttle_scope = "read"
+    pagination_class = None
+
+    def get_queryset(self):
+        return DeliveryZone.objects.filter(is_active=True)
 
 
 class BranchListView(PublicCacheMixin, generics.ListAPIView):
@@ -181,7 +194,9 @@ IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 def _order_queryset():
-    return Order.objects.select_related("branch").prefetch_related("items", "status_events")
+    return Order.objects.select_related("branch", "delivery_zone").prefetch_related(
+        "items", "status_events"
+    )
 
 
 class OrderCreateView(generics.GenericAPIView):
@@ -211,6 +226,13 @@ class OrderCreateView(generics.GenericAPIView):
             existing = _order_queryset().filter(idempotency_key=key).first()
             if existing:
                 return self._replay(existing)
+
+        status_now = hours_status(RestaurantSettings.get_solo())
+        if not status_now.accepting_orders:
+            return Response(
+                {"detail": status_now.message, "code": "restaurant_closed", "status": status_now.as_dict()},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)

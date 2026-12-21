@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../hooks/useApi';
 import { formatOpeningHours, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import styles from './ContactPage.module.css';
+import { Eyebrow } from '../components/Eyebrow';
 
 export function ContactPage() {
   const { t, language } = useLanguage();
@@ -34,7 +35,7 @@ export function ContactPage() {
 
   return (
     <>
-      <section className="pageHero"><div className="container pageHeroContent"><span className="eyebrow">ELHAWY CONTACT</span><h1>{t('contactTitle')}</h1><p>{t('contactSubtitle')}</p></div></section>
+      <section className="pageHero"><div className="container pageHeroContent"><Eyebrow ar="كلّمنا" en="ELHAWY CONTACT" /><h1>{t('contactTitle')}</h1><p>{t('contactSubtitle')}</p></div></section>
       <section className="pageBody"><div className="container">
         {isFallback && <OfflineNotice />}
         <div className={styles.layout}>

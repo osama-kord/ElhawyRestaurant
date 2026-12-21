@@ -10,12 +10,16 @@ from rest_framework import serializers
 from .models import (
     Branch,
     Category,
+    DeliveryZone,
     Order,
     OrderItem,
     OrderStatusEvent,
     Product,
+    ProductOption,
+    ProductOptionGroup,
     RestaurantSettings,
 )
+from .services.hours import hours_status
 from .validators import ARABIC_NAME, normalize_phone, quantize_money, validate_phone
 
 
@@ -39,14 +43,23 @@ def image_url(image) -> str | None:
 class RestaurantSettingsSerializer(serializers.ModelSerializer):
     online_payment_enabled = serializers.SerializerMethodField()
     delivery_minutes = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    has_delivery_zones = serializers.SerializerMethodField()
 
     class Meta:
         model = RestaurantSettings
         fields = [
             "id", "name", "tagline", "phone", "whatsapp", "address",
             "opening_hours", "delivery_fee", "minimum_order", "currency",
-            "online_payment_enabled", "delivery_minutes",
+            "opens_at", "closes_at", "closed_days",
+            "online_payment_enabled", "delivery_minutes", "has_delivery_zones", "status",
         ]
+
+    def get_status(self, obj) -> dict:
+        return hours_status(obj).as_dict()
+
+    def get_has_delivery_zones(self, obj) -> bool:
+        return DeliveryZone.objects.filter(is_active=True).exists()
 
     def get_online_payment_enabled(self, obj) -> bool:
         return bool(settings.PAYMOB_ENABLED)
@@ -74,7 +87,28 @@ class CategorySerializer(serializers.ModelSerializer):
         return count if count is not None else obj.products.filter(is_available=True).count()
 
 
+class ProductOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductOption
+        fields = ["id", "name", "price_delta", "is_available"]
+
+
+class ProductOptionGroupSerializer(serializers.ModelSerializer):
+    options = ProductOptionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ProductOptionGroup
+        fields = ["id", "name", "min_select", "max_select", "options"]
+
+
+class DeliveryZoneSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DeliveryZone
+        fields = ["id", "name", "fee", "minimum_order", "extra_minutes"]
+
+
 class ProductSerializer(serializers.ModelSerializer):
+    option_groups = ProductOptionGroupSerializer(many=True, read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True)
     category_slug = serializers.SlugField(source="category.slug", read_only=True)
     image = serializers.SerializerMethodField()
@@ -85,7 +119,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "id", "category", "category_name", "category_slug", "name", "slug",
             "description", "long_description", "price", "old_price", "image",
             "is_featured", "is_popular", "is_available", "preparation_minutes",
-            "calories", "tags", "order",
+            "calories", "tags", "order", "option_groups",
         ]
 
     def get_image(self, obj: Product) -> str | None:
@@ -125,6 +159,72 @@ class OrderItemInputSerializer(serializers.Serializer):
             "max_value": "الحد الأقصى للكمية هو 100.",
         },
     )
+    option_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, default=list, max_length=30,
+        error_messages={"not_a_list": "يجب إرسال الاختيارات كقائمة."},
+    )
+
+    def validate_option_ids(self, value: list[int]) -> list[int]:
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("لا يمكن تكرار نفس الاختيار.")
+        return sorted(value)
+
+
+def _options_error(product: Product, option_ids: list[int]) -> str | None:
+    """Return an Arabic error if the chosen options break the product's rules."""
+    groups = list(product.option_groups.all())
+    valid = {
+        option.pk: (group, option)
+        for group in groups
+        for option in group.options.all()
+    }
+    for option_id in option_ids:
+        if option_id not in valid:
+            return "أحد الاختيارات غير موجود لهذا الصنف."
+        if not valid[option_id][1].is_available:
+            return f"«{valid[option_id][1].name}» غير متاح حاليًا."
+    for group in groups:
+        chosen = sum(1 for option_id in option_ids if valid[option_id][0].pk == group.pk)
+        if chosen < group.min_select:
+            return f"اختر {group.name}."
+        if chosen > group.max_select:
+            return f"يمكنك اختيار {group.max_select} كحد أقصى من «{group.name}»."
+    return None
+
+
+def _option_snapshot(product: Product, option_ids: list[int]) -> tuple[list[dict], Decimal]:
+    lookup = {
+        option.pk: (group, option)
+        for group in product.option_groups.all()
+        for option in group.options.all()
+    }
+    snapshot, extra = [], Decimal("0.00")
+    for option_id in option_ids:
+        group, option = lookup[option_id]
+        snapshot.append({
+            "id": option.pk, "group": group.name, "name": option.name,
+            "price_delta": f"{option.price_delta:.2f}",
+        })
+        extra += option.price_delta
+    return snapshot, extra
+
+
+def _priced_lines(products: dict[int, Product], merged: dict) -> tuple[list[dict], Decimal]:
+    lines, subtotal = [], Decimal("0.00")
+    for (product_id, option_ids), quantity in merged.items():
+        product = products[product_id]
+        snapshot, extra = _option_snapshot(product, list(option_ids))
+        unit_price = quantize_money(product.price + extra)
+        lines.append({
+            "product": product, "options": snapshot,
+            "unit_price": unit_price, "quantity": quantity,
+        })
+        subtotal += unit_price * quantity
+    return lines, quantize_money(subtotal)
+
+
+def _product_queryset():
+    return Product.objects.select_related("category").prefetch_related("option_groups__options")
 
 
 class OrderCreateSerializer(serializers.Serializer):
@@ -157,6 +257,13 @@ class OrderCreateSerializer(serializers.Serializer):
         error_messages={
             "does_not_exist": "الفرع المختار غير موجود.",
             "incorrect_type": "اختر فرعًا صحيحًا.",
+        },
+    )
+    delivery_zone = serializers.PrimaryKeyRelatedField(
+        queryset=DeliveryZone.objects.all(), required=False, allow_null=True,
+        error_messages={
+            "does_not_exist": "منطقة التوصيل المختارة غير موجودة.",
+            "incorrect_type": "اختر منطقة توصيل صحيحة.",
         },
     )
     fulfillment_type = serializers.ChoiceField(
@@ -201,23 +308,35 @@ class OrderCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError("هذا الفرع غير متاح حاليًا.")
         return value
 
+    def validate_delivery_zone(self, value: DeliveryZone | None) -> DeliveryZone | None:
+        if value is not None and not value.is_active:
+            raise serializers.ValidationError("التوصيل لهذه المنطقة متوقف حاليًا.")
+        return value
+
     def validate(self, attrs: dict) -> dict:
         fulfillment_type = attrs.get("fulfillment_type", "delivery")
-        branch = attrs.get("branch")
+        zone = attrs.get("delivery_zone")
         if fulfillment_type == "delivery":
+            zones_enabled = DeliveryZone.objects.filter(is_active=True).exists()
+            if zones_enabled and zone is None:
+                raise serializers.ValidationError({"delivery_zone": "اختر منطقة التوصيل."})
+            if zone is not None and not attrs.get("area"):
+                attrs["area"] = zone.name
             if not attrs.get("address"):
                 raise serializers.ValidationError({"address": "عنوان التوصيل مطلوب."})
             if not attrs.get("area"):
                 raise serializers.ValidationError({"area": "المنطقة مطلوبة لخدمة التوصيل."})
-        elif not branch:
+            attrs["branch"] = attrs.get("branch")
+        elif not attrs.get("branch"):
             raise serializers.ValidationError({"branch": "اختر فرعًا لاستلام الطلب."})
         else:
             attrs["address"] = ""
             attrs["area"] = ""
+            attrs["delivery_zone"] = None
 
-        products = Product.objects.filter(
+        products = _product_queryset().filter(
             pk__in=[item["product_id"] for item in attrs["items"]]
-        ).select_related("category")
+        )
         active_products = {
             product.pk: product
             for product in products
@@ -225,19 +344,25 @@ class OrderCreateSerializer(serializers.Serializer):
         }
         errors = {}
         for index, item in enumerate(attrs["items"]):
-            if item["product_id"] not in active_products:
-                errors[str(index)] = {
-                    "product_id": "هذا الصنف غير موجود أو غير متاح حاليًا."
-                }
+            product = active_products.get(item["product_id"])
+            if product is None:
+                errors[str(index)] = {"product_id": "هذا الصنف غير موجود أو غير متاح حاليًا."}
+                continue
+            option_error = _options_error(product, item["option_ids"])
+            if option_error:
+                errors[str(index)] = {"option_ids": option_error}
         if errors:
             raise serializers.ValidationError({"items": errors})
 
-        merged: OrderedDict[int, dict] = OrderedDict()
+        # Identical product + options lines are merged; the 100 cap applies per product.
+        merged: OrderedDict[tuple, int] = OrderedDict()
+        per_product: dict[int, int] = {}
         for item in attrs["items"]:
-            product_id = item["product_id"]
-            merged[product_id] = merged.get(product_id, 0) + item["quantity"]
+            key = (item["product_id"], tuple(item["option_ids"]))
+            merged[key] = merged.get(key, 0) + item["quantity"]
+            per_product[item["product_id"]] = per_product.get(item["product_id"], 0) + item["quantity"]
         for index, item in enumerate(attrs["items"]):
-            if merged[item["product_id"]] > 100:
+            if per_product[item["product_id"]] > 100:
                 errors[str(index)] = {
                     "quantity": "الحد الأقصى للكمية الإجمالية للصنف الواحد هو 100."
                 }
@@ -245,50 +370,52 @@ class OrderCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"items": errors})
 
         attrs["_merged_items"] = merged
-        subtotal = sum(
-            (active_products[product_id].price * quantity for product_id, quantity in merged.items()),
-            Decimal("0.00"),
-        )
+        _, subtotal = _priced_lines(active_products, merged)
         restaurant_settings = RestaurantSettings.get_solo()
-        if subtotal < restaurant_settings.minimum_order:
+        minimum = self._minimum_order(restaurant_settings, attrs)
+        if subtotal < minimum:
             raise serializers.ValidationError({
                 "items": (
-                    f"الحد الأدنى للطلب {restaurant_settings.minimum_order:.2f} "
-                    f"{restaurant_settings.currency}، وقيمة أصنافك {subtotal:.2f} "
-                    f"{restaurant_settings.currency}."
+                    f"الحد الأدنى للطلب {minimum:.2f} {restaurant_settings.currency}، "
+                    f"وقيمة أصنافك {subtotal:.2f} {restaurant_settings.currency}."
                 )
             })
         attrs["_restaurant_settings"] = restaurant_settings
         return attrs
 
+    @staticmethod
+    def _minimum_order(restaurant_settings: RestaurantSettings, attrs: dict) -> Decimal:
+        zone = attrs.get("delivery_zone")
+        if attrs.get("fulfillment_type", "delivery") == "delivery" and zone and zone.minimum_order:
+            return zone.minimum_order
+        return restaurant_settings.minimum_order
+
     @transaction.atomic
     def create(self, validated_data: dict) -> Order:
         merged = validated_data["_merged_items"]
+        product_ids = sorted({product_id for product_id, _ in merged})
         # Re-read and lock products so availability and prices are stable while ordering.
         products = {
             product.pk: product
-            for product in Product.objects.select_for_update()
-            .filter(pk__in=list(merged))
-            .select_related("category")
+            for product in _product_queryset().select_for_update(of=("self",))
+            .filter(pk__in=product_ids)
             .order_by("pk")
             if product.is_available and product.is_active and product.category.is_active
         }
-        if set(products) != set(merged):
+        if set(products) != set(product_ids) or any(
+            _options_error(products[product_id], list(option_ids))
+            for product_id, option_ids in merged
+        ):
             raise serializers.ValidationError({
-                "items": "أحد الأصناف لم يعد متاحًا. يرجى تحديث الطلب والمحاولة مجددًا."
+                "items": "أحد الأصناف أو الاختيارات لم يعد متاحًا. يرجى تحديث الطلب والمحاولة مجددًا."
             })
 
         restaurant_settings = RestaurantSettings.objects.select_for_update().get(pk=1)
-        subtotal = sum(
-            (products[product_id].price * quantity for product_id, quantity in merged.items()),
-            Decimal("0.00"),
-        )
-        if subtotal < restaurant_settings.minimum_order:
+        lines, subtotal = _priced_lines(products, merged)
+        minimum = self._minimum_order(restaurant_settings, validated_data)
+        if subtotal < minimum:
             raise serializers.ValidationError({
-                "items": (
-                    f"الحد الأدنى للطلب {restaurant_settings.minimum_order:.2f} "
-                    f"{restaurant_settings.currency}."
-                )
+                "items": f"الحد الأدنى للطلب {minimum:.2f} {restaurant_settings.currency}."
             })
 
         branch = validated_data.get("branch")
@@ -297,17 +424,16 @@ class OrderCreateSerializer(serializers.Serializer):
             if not branch.is_active:
                 raise serializers.ValidationError({"branch": "هذا الفرع غير متاح حاليًا."})
 
-        delivery_fee = (
-            restaurant_settings.delivery_fee
-            if validated_data["fulfillment_type"] == "delivery"
-            else Decimal("0.00")
-        )
+        zone = validated_data.get("delivery_zone")
+        is_delivery = validated_data["fulfillment_type"] == "delivery"
+        if is_delivery:
+            delivery_fee = zone.fee if zone else restaurant_settings.delivery_fee
+        else:
+            delivery_fee = Decimal("0.00")
         total = quantize_money(subtotal + delivery_fee)
-        eta_minutes = max(
-            (products[product_id].preparation_minutes for product_id in merged), default=15
-        )
-        if validated_data["fulfillment_type"] == "delivery":
-            eta_minutes += settings.ORDER_DELIVERY_MINUTES
+        eta_minutes = max((product.preparation_minutes for product in products.values()), default=15)
+        if is_delivery:
+            eta_minutes += settings.ORDER_DELIVERY_MINUTES + (zone.extra_minutes if zone else 0)
         order = Order.objects.create(
             idempotency_key=validated_data.get("idempotency_key") or None,
             eta_minutes=eta_minutes,
@@ -318,6 +444,7 @@ class OrderCreateSerializer(serializers.Serializer):
             area=validated_data.get("area", ""),
             notes=validated_data.get("notes", ""),
             branch=branch,
+            delivery_zone=zone if is_delivery else None,
             fulfillment_type=validated_data["fulfillment_type"],
             payment_method=validated_data["payment_method"],
             payment_status=(
@@ -330,13 +457,14 @@ class OrderCreateSerializer(serializers.Serializer):
         OrderItem.objects.bulk_create([
             OrderItem(
                 order=order,
-                product=products[product_id],
-                product_name=products[product_id].name,
-                unit_price=products[product_id].price,
-                quantity=quantity,
-                line_total=quantize_money(products[product_id].price * quantity),
+                product=line["product"],
+                product_name=line["product"].name,
+                unit_price=line["unit_price"],
+                quantity=line["quantity"],
+                options=line["options"],
+                line_total=quantize_money(line["unit_price"] * line["quantity"]),
             )
-            for product_id, quantity in merged.items()
+            for line in lines
         ])
         OrderStatusEvent.objects.create(order=order, status=order.status, created_at=order.created_at)
         return order
@@ -346,7 +474,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
         fields = [
-            "id", "product", "product_name", "unit_price", "quantity", "line_total"
+            "id", "product", "product_name", "options", "unit_price", "quantity", "line_total"
         ]
 
 
@@ -362,6 +490,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     timeline = OrderStatusEventSerializer(source="status_events", many=True, read_only=True)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default=None)
+    delivery_zone_name = serializers.CharField(source="delivery_zone.name", read_only=True, default=None)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     fulfillment_display = serializers.CharField(source="get_fulfillment_type_display", read_only=True)
     payment_display = serializers.CharField(source="get_payment_method_display", read_only=True)
@@ -371,7 +500,8 @@ class OrderDetailSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             "order_number", "code", "customer_name", "phone", "email", "address", "area",
-            "notes", "branch", "branch_name", "fulfillment_type", "fulfillment_display",
+            "notes", "branch", "branch_name", "delivery_zone", "delivery_zone_name",
+            "fulfillment_type", "fulfillment_display",
             "payment_method", "payment_display", "payment_status", "subtotal",
             "delivery_fee", "total", "currency", "status", "status_display",
             "eta_minutes", "created_at", "updated_at", "items", "timeline",

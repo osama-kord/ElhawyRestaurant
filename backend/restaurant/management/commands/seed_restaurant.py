@@ -3,7 +3,15 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from restaurant.models import Branch, Category, Product, RestaurantSettings
+from restaurant.models import (
+    Branch,
+    Category,
+    DeliveryZone,
+    Product,
+    ProductOption,
+    ProductOptionGroup,
+    RestaurantSettings,
+)
 
 
 CATEGORIES = [
@@ -41,11 +49,49 @@ BRANCHES = [
 ]
 
 
+# Sample choices, only added when the product has none (never overwrites staff edits).
+OPTION_GROUPS = {
+    "kebab-mashwi": [
+        {"name": "الحجم", "min_select": 1, "max_select": 1, "options": [("ربع كيلو", "0"), ("نص كيلو", "170"), ("كيلو", "520")]},
+        {"name": "إضافات", "min_select": 0, "max_select": 3, "options": [("عيش زيادة", "10"), ("طحينة زيادة", "15"), ("ثومية", "15")]},
+    ],
+    "kofta-mashwiya": [
+        {"name": "الحجم", "min_select": 1, "max_select": 1, "options": [("ربع كيلو", "0"), ("نص كيلو", "130"), ("كيلو", "390")]},
+    ],
+    "half-marinated-chicken": [
+        {"name": "التتبيلة", "min_select": 1, "max_select": 1, "options": [("ثوم وليمون", "0"), ("حار", "0"), ("مشوي سادة", "0")]},
+        {"name": "الطبق الجانبي", "min_select": 0, "max_select": 2, "options": [("أرز بالشعيرية", "20"), ("بطاطس", "25"), ("سلطة طحينة", "20")]},
+    ],
+    "kebab-sandwich": [
+        {"name": "الخبز", "min_select": 1, "max_select": 1, "options": [("عيش بلدي", "0"), ("عيش فينو", "5")]},
+        {"name": "بدون", "min_select": 0, "max_select": 3, "options": [("بدون بصل", "0"), ("بدون طماطم", "0"), ("بدون مخلل", "0")]},
+    ],
+    "soft-drink": [
+        {"name": "النوع", "min_select": 1, "max_select": 1, "options": [("كولا", "0"), ("سفن أب", "0"), ("ميرندا", "0")]},
+    ],
+}
+
+ZONES = [
+    {"name": "مدينة نصر", "fee": "25.00", "extra_minutes": 0, "order": 1},
+    {"name": "مصر الجديدة", "fee": "35.00", "extra_minutes": 10, "order": 2},
+    {"name": "التجمع الخامس", "fee": "55.00", "minimum_order": "250.00", "extra_minutes": 20, "order": 3},
+]
+
+
 class Command(BaseCommand):
     help = "إنشاء أو تحديث محتوى مطعم الحاوي الأصلي بشكل آمن للتكرار."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--if-empty", action="store_true",
+            help="لا تفعل شيئًا إذا كان المنيو يحتوي على أصناف بالفعل (آمن للتشغيل مع كل نشر).",
+        )
+
     @transaction.atomic
     def handle(self, *args, **options):
+        if options.get("if_empty") and Product.objects.exists():
+            self.stdout.write("المنيو فيه بيانات بالفعل؛ لم يتم تعديل أي شيء.")
+            return
         counts = {"settings": 0, "categories": 0, "products": 0, "branches": 0}
         _, created = RestaurantSettings.objects.update_or_create(
             pk=1,
@@ -117,6 +163,28 @@ class Command(BaseCommand):
                 slug=data["slug"], defaults=defaults
             )
             counts["branches"] += int(created)
+
+        for slug, groups in OPTION_GROUPS.items():
+            product = Product.objects.filter(slug=slug).first()
+            if product is None or product.option_groups.exists():
+                continue
+            for index, group_data in enumerate(groups, start=1):
+                group = ProductOptionGroup.objects.create(
+                    product=product, name=group_data["name"], order=index,
+                    min_select=group_data["min_select"], max_select=group_data["max_select"],
+                )
+                for position, (name, delta) in enumerate(group_data["options"], start=1):
+                    ProductOption.objects.create(
+                        group=group, name=name, price_delta=Decimal(delta), order=position
+                    )
+
+        if not DeliveryZone.objects.exists():
+            for data in ZONES:
+                DeliveryZone.objects.create(
+                    name=data["name"], fee=Decimal(data["fee"]), order=data["order"],
+                    extra_minutes=data["extra_minutes"],
+                    minimum_order=Decimal(data["minimum_order"]) if data.get("minimum_order") else None,
+                )
 
         self.stdout.write(self.style.SUCCESS(
             "تم تجهيز محتوى الحاوي: "

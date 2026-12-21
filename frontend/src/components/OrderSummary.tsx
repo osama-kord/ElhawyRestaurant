@@ -4,7 +4,7 @@ import { ArrowLeft, Info, ShoppingBag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../hooks/useApi';
-import { cx, formatPrice } from '../lib/utils';
+import { cx, formatPrice, unitPrice } from '../lib/utils';
 import { SmartImage } from './SmartImage';
 import styles from './OrderSummary.module.css';
 
@@ -15,7 +15,7 @@ export function OrderSummary({ showItems = false, showCheckoutLink = false, disa
   return (
     <aside className={styles.summary} aria-label={t('orderSummary')}>
       <div className={styles.heading}><h2>{t('orderSummary')}</h2><span>{itemCount} {t('items')}</span></div>
-      {showItems && <div className={styles.items}>{items.map((item) => <div className={styles.item} key={item.product.id}><SmartImage src={item.product.image} alt="" /><div><strong>{item.product.name}</strong><span>{item.quantity} × {formatPrice(item.product.price, settings.currency)}</span>{item.note && <small>{item.note}</small>}</div><b>{formatPrice(Number(item.product.price) * item.quantity, settings.currency)}</b></div>)}</div>}
+      {showItems && <div className={styles.items}>{items.map((item) => <div className={styles.item} key={item.key}><SmartImage src={item.product.image} alt="" /><div><strong>{item.product.name}</strong>{item.options.length > 0 && <small>{item.options.map((option) => option.name).join(' · ')}</small>}<span>{item.quantity} × {formatPrice(unitPrice(item), settings.currency)}</span>{item.note && <small>{item.note}</small>}</div><b>{formatPrice(unitPrice(item) * item.quantity, settings.currency)}</b></div>)}</div>}
       <dl className={styles.totals}>
         <div><dt>{t('subtotal')}</dt><dd>{formatPrice(totals.subtotal, settings.currency)}</dd></div>
         <div><dt>{t('deliveryFee')}</dt><dd className={totals.deliveryFee === 0 ? styles.free : ''}>{totals.deliveryFee === 0 ? t('free') : formatPrice(totals.deliveryFee, settings.currency)}</dd></div>

@@ -17,11 +17,12 @@ from rest_framework.views import APIView
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 
-from .models import Branch, Order, OrderItem, Product, RestaurantSettings
+from .models import Branch, DeliveryZone, Order, OrderItem, Product, RestaurantSettings
 from .serializers import OrderDetailSerializer
 from .serializers_manage import (
     ManageBranchSerializer,
     ManageBranchUpdateSerializer,
+    ManageDeliveryZoneSerializer,
     ManageProductSerializer,
     ManageProductUpdateSerializer,
     ManageSettingsSerializer,
@@ -56,7 +57,7 @@ class ManageOrderListView(ManageAuthMixin, generics.ListAPIView):
     pagination_class = ManagePagination
 
     def get_queryset(self):
-        queryset = Order.objects.select_related("branch").prefetch_related(
+        queryset = Order.objects.select_related("branch", "delivery_zone").prefetch_related(
             "items", "status_events"
         )
         params = self.request.query_params
@@ -80,7 +81,7 @@ class ManageOrderListView(ManageAuthMixin, generics.ListAPIView):
 
 class ManageOrderDetailView(ManageAuthMixin, generics.RetrieveAPIView):
     serializer_class = OrderDetailSerializer
-    queryset = Order.objects.select_related("branch").prefetch_related(
+    queryset = Order.objects.select_related("branch", "delivery_zone").prefetch_related(
         "items", "status_events"
     )
     lookup_field = "order_number"
@@ -101,7 +102,7 @@ class ManageOrderStatusView(ManageAuthMixin, APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         order = (
-            Order.objects.select_related("branch")
+            Order.objects.select_related("branch", "delivery_zone")
             .prefetch_related("items", "status_events")
             .get(pk=order.pk)
         )
@@ -133,6 +134,26 @@ class ManageSettingsView(ManageAuthMixin, APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+class ManageDeliveryZoneListView(ManageAuthMixin, generics.ListCreateAPIView):
+    serializer_class = ManageDeliveryZoneSerializer
+    pagination_class = None
+    queryset = DeliveryZone.objects.order_by("order", "name")
+
+
+class ManageDeliveryZoneDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+    """Zones already used by orders are deactivated instead of deleted, to keep history."""
+
+    serializer_class = ManageDeliveryZoneSerializer
+    queryset = DeliveryZone.objects.all()
+
+    def perform_destroy(self, instance):
+        if instance.orders.exists():
+            instance.is_active = False
+            instance.save(update_fields=["is_active"])
+        else:
+            instance.delete()
 
 
 class ManageBranchListView(ManageAuthMixin, generics.ListAPIView):

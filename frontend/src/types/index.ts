@@ -20,6 +20,53 @@ export interface Settings {
   currency: string;
   online_payment_enabled?: boolean;
   delivery_minutes?: number;
+  opens_at?: string;
+  closes_at?: string;
+  closed_days?: number[];
+  has_delivery_zones?: boolean;
+  is_accepting_orders?: boolean;
+  pause_message?: string;
+  status?: StoreStatus;
+}
+
+export interface StoreStatus {
+  is_open: boolean;
+  accepting_orders: boolean;
+  closes_at: string | null;
+  next_open_at: string | null;
+  message: string;
+}
+
+export interface ProductOption {
+  id: number;
+  name: string;
+  price_delta: number | string;
+  is_available: boolean;
+}
+
+export interface ProductOptionGroup {
+  id: number;
+  name: string;
+  min_select: number;
+  max_select: number;
+  options: ProductOption[];
+}
+
+/** An option the customer picked, copied into the cart line. */
+export interface SelectedOption {
+  id: number;
+  group_id: number;
+  group: string;
+  name: string;
+  price_delta: number | string;
+}
+
+export interface DeliveryZone {
+  id: number;
+  name: string;
+  fee: number | string;
+  minimum_order: number | string | null;
+  extra_minutes: number;
 }
 
 export interface Category {
@@ -53,6 +100,7 @@ export interface Product {
   calories: number | null;
   tags: string[];
   order: number;
+  option_groups?: ProductOptionGroup[];
 }
 
 export interface Branch {
@@ -71,9 +119,12 @@ export interface Branch {
 }
 
 export interface CartItem {
+  /** product id + chosen option ids: the same dish with different options is a separate line. */
+  key: string;
   product: Product;
   quantity: number;
   note?: string;
+  options: SelectedOption[];
 }
 
 export type FulfillmentType = 'delivery' | 'pickup';
@@ -88,15 +139,17 @@ export interface OrderPayload {
   area: string;
   notes: string;
   branch: number | null;
+  delivery_zone?: number | null;
   fulfillment_type: FulfillmentType;
   payment_method: PaymentMethod;
-  items: Array<{ product_id: number; quantity: number }>;
+  items: Array<{ product_id: number; quantity: number; option_ids: number[] }>;
 }
 
 export interface OrderItem {
   id: number;
   product: number | null;
   product_name: string;
+  options?: Array<{ id?: number; group: string; name: string; price_delta: number | string }>;
   unit_price: number | string;
   quantity: number;
   line_total: number | string;
@@ -157,6 +210,8 @@ export interface ManageOrder {
   notes: string;
   branch: number | null;
   branch_name: string | null;
+  delivery_zone?: number | null;
+  delivery_zone_name?: string | null;
   fulfillment_type: FulfillmentType;
   fulfillment_display: string;
   payment_method: PaymentMethod;
@@ -200,6 +255,11 @@ export interface ManageSettingsPatch {
   minimum_order?: number | string;
   opening_hours?: OpeningHours;
   currency?: string;
+  opens_at?: string;
+  closes_at?: string;
+  closed_days?: number[];
+  is_accepting_orders?: boolean;
+  pause_message?: string;
 }
 
 export interface ManageBranchPatch {
@@ -223,4 +283,19 @@ export interface OwnerStats {
   status_counts: Record<OrderStatus, number>;
   daily: Array<{ date: string; orders: number; revenue: number | string }>;
   top_products: Array<{ name: string; quantity: number; revenue: number | string }>;
+}
+
+export interface ManageDeliveryZone extends DeliveryZone {
+  is_active: boolean;
+  order: number;
+  order_count: number;
+}
+
+export interface ManageDeliveryZoneInput {
+  name: string;
+  fee: string;
+  minimum_order: string | null;
+  extra_minutes: number;
+  is_active: boolean;
+  order?: number;
 }

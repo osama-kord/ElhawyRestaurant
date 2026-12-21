@@ -1,0 +1,185 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '../App';
+import { CartProvider } from '../context/CartContext';
+import { LanguageProvider } from '../context/LanguageContext';
+import { ToastProvider } from '../context/ToastContext';
+import { demoBranches, demoCategories, demoProducts, demoSettings } from '../lib/demo';
+import type { DeliveryZone, Product, Settings, StoreStatus } from '../types';
+
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+
+const plain: Product = { ...demoProducts[0], id: 101, slug: 'plain', name: 'كفتة سادة', price: '100.00', category: demoCategories[0].id, is_available: true, option_groups: [] };
+const kebab: Product = {
+  ...demoProducts[0], id: 102, slug: 'kebab', name: 'كباب مشوي', price: '150.00', category: demoCategories[0].id, is_available: true,
+  option_groups: [
+    { id: 1, name: 'الحجم', min_select: 1, max_select: 1, options: [
+      { id: 11, name: 'ربع كيلو', price_delta: '0.00', is_available: true },
+      { id: 12, name: 'نص كيلو', price_delta: '120.00', is_available: true },
+    ] },
+    { id: 2, name: 'إضافات', min_select: 0, max_select: 2, options: [
+      { id: 21, name: 'طحينة', price_delta: '10.00', is_available: true },
+    ] },
+  ],
+};
+const zones: DeliveryZone[] = [
+  { id: 5, name: 'مدينة نصر', fee: '25.00', minimum_order: null, extra_minutes: 0 },
+  { id: 6, name: 'التجمع الخامس', fee: '55.00', minimum_order: '150.00', extra_minutes: 20 },
+];
+const openStatus: StoreStatus = { is_open: true, accepting_orders: true, closes_at: '2026-12-22T02:00:00+02:00', next_open_at: null, message: '' };
+
+let settings: Settings;
+let orderResponse: () => Response;
+let fetchMock: ReturnType<typeof vi.fn>;
+
+const renderApp = (route: string) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <LanguageProvider><ToastProvider><CartProvider>
+        <MemoryRouter initialEntries={[route]}><App /></MemoryRouter>
+      </CartProvider></ToastProvider></LanguageProvider>
+    </QueryClientProvider>,
+  );
+};
+const seedCart = (lines: unknown[]) => localStorage.setItem('elhawy-cart-v2', JSON.stringify(lines));
+const postedOrder = () => {
+  const call = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/orders/') && init?.method === 'POST');
+  return call ? JSON.parse(call[1].body) : null;
+};
+const fillContact = () => {
+  fireEvent.change(screen.getByLabelText('الاسم بالكامل'), { target: { value: 'ضيف الحاوي' } });
+  fireEvent.change(screen.getByLabelText('رقم الموبايل'), { target: { value: '01012345678' } });
+  fireEvent.change(screen.getByLabelText('العنوان بالتفصيل'), { target: { value: 'شارع عباس العقاد 12' } });
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  Element.prototype.scrollIntoView = vi.fn();
+  settings = { ...demoSettings, id: 1, delivery_fee: 30, minimum_order: 50, status: openStatus, has_delivery_zones: false };
+  orderResponse = () => json({ order_number: 'EH-1', code: '123456', status: 'pending', total: 0, items: [] }, 201);
+  fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes('/orders/') && init?.method === 'POST') return orderResponse();
+    if (url.includes('/settings/')) return json(settings);
+    if (url.includes('/categories/')) return json(demoCategories);
+    if (url.includes('/branches/')) return json(demoBranches);
+    if (url.includes('/delivery-zones/')) return json(settings.has_delivery_zones ? zones : []);
+    const detail = /\/products\/([\w-]+)\/$/.exec(new URL(url, 'http://x').pathname);
+    if (detail) return json([plain, kebab].find((product) => product.slug === detail[1]) ?? {}, 200);
+    if (url.includes('/products/')) return json([plain, kebab]);
+    return json({});
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('product card quantity stepper', () => {
+  it('turns the add button into a stepper and bumps the header cart', async () => {
+    renderApp('/menu');
+    fireEvent.click(await screen.findByRole('button', { name: 'أضف للسلة: كفتة سادة' }));
+    const stepper = await screen.findByRole('group', { name: 'الكمية: كفتة سادة' });
+    expect(within(stepper).getByText('1')).toBeInTheDocument();
+    const cart = screen.getByTestId('header-cart');
+    expect(cart).toHaveAccessibleName('السلة (1)');
+    expect(cart.className).toMatch(/bump/);
+    fireEvent.click(within(stepper).getByRole('button', { name: 'أضف للسلة: كفتة سادة' }));
+    await waitFor(() => expect(cart).toHaveAccessibleName('السلة (2)'));
+    fireEvent.click(within(screen.getByRole('group', { name: 'الكمية: كفتة سادة' })).getAllByRole('button')[0]);
+    await waitFor(() => expect(cart).toHaveAccessibleName('السلة (1)'));
+    fireEvent.click(within(screen.getByRole('group', { name: 'الكمية: كفتة سادة' })).getAllByRole('button')[0]);
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'الكمية: كفتة سادة' })).not.toBeInTheDocument());
+  });
+});
+
+describe('product options', () => {
+  it('opens the picker for customisable dishes and stores the choice in the cart', async () => {
+    renderApp('/menu');
+    fireEvent.click(await screen.findByRole('button', { name: 'اختار طلبك: كباب مشوي' }));
+    const dialog = await screen.findByRole('dialog');
+    // The first size is preselected; switching to the bigger size updates the live total.
+    fireEvent.click(within(dialog).getByLabelText(/نص كيلو/));
+    fireEvent.click(within(dialog).getByLabelText(/طحينة/));
+    const add = within(dialog).getByRole('button', { name: /أضف للسلة/ });
+    expect(add).toHaveTextContent('280');
+    fireEvent.click(add);
+    await waitFor(() => expect(screen.getByTestId('header-cart')).toHaveAccessibleName('السلة (1)'));
+    const stored = JSON.parse(localStorage.getItem('elhawy-cart-v2') || '[]');
+    expect(stored[0]).toMatchObject({ key: '102:12-21', quantity: 1 });
+    expect(stored[0].options.map((o: { name: string }) => o.name)).toEqual(['نص كيلو', 'طحينة']);
+  });
+
+  it('shows chosen options and option-inclusive prices in the cart', async () => {
+    seedCart([{ key: '102:12', product: kebab, quantity: 2, options: [{ id: 12, group_id: 1, group: 'الحجم', name: 'نص كيلو', price_delta: '120.00' }] }]);
+    renderApp('/cart');
+    expect(await screen.findByText('نص كيلو')).toBeInTheDocument();
+    expect(screen.getAllByText(/540/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('checkout with delivery zones', () => {
+  it('requires an area, then sends the zone, option ids and zone fee', async () => {
+    settings = { ...settings, has_delivery_zones: true };
+    seedCart([{ key: '102:12', product: kebab, quantity: 1, options: [{ id: 12, group_id: 1, group: 'الحجم', name: 'نص كيلو', price_delta: '120.00' }] }]);
+    renderApp('/checkout');
+    const zoneSelect = await screen.findByLabelText('منطقة التوصيل');
+    await waitFor(() => expect(within(zoneSelect).getAllByRole('option')).toHaveLength(3));
+    expect(screen.queryByLabelText('المنطقة')).not.toBeInTheDocument();
+    fillContact();
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد الطلب/ }));
+    expect(await screen.findByText('اختار منطقة التوصيل')).toBeInTheDocument();
+    expect(postedOrder()).toBeNull();
+
+    fireEvent.change(zoneSelect, { target: { value: '6' } });
+    await waitFor(() => expect(screen.getAllByText(/55/).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد الطلب/ }));
+    await waitFor(() => expect(postedOrder()).not.toBeNull());
+    expect(postedOrder()).toMatchObject({ delivery_zone: 6, area: 'التجمع الخامس', items: [{ product_id: 102, quantity: 1, option_ids: [12] }] });
+  });
+});
+
+describe('opening hours', () => {
+  it('shows the live status badge in the header', async () => {
+    renderApp('/menu');
+    expect(await screen.findByText('مفتوح دلوقتي · بيقفل 2:00 ص')).toBeInTheDocument();
+  });
+
+  it('blocks checkout while closed and explains when we open', async () => {
+    settings = { ...settings, status: { is_open: false, accepting_orders: false, closes_at: null, next_open_at: '2099-01-01T12:00:00+02:00', message: 'المطعم مقفول دلوقتي.' } };
+    seedCart([{ key: '101', product: plain, quantity: 1, options: [] }]);
+    renderApp('/checkout');
+    const banner = await screen.findByTestId('store-closed');
+    expect(banner).toHaveTextContent('مش بنستقبل طلبات دلوقتي');
+    expect(banner).toHaveTextContent('بيفتح');
+    expect(screen.getByRole('button', { name: /تأكيد الطلب/ })).toBeDisabled();
+  });
+
+  it('shows the paused state with the owner message', async () => {
+    settings = { ...settings, status: { ...openStatus, accepting_orders: false, message: 'ضغط كبير، دقايق ونرجع' } };
+    seedCart([{ key: '101', product: plain, quantity: 1, options: [] }]);
+    renderApp('/cart');
+    const banner = await screen.findByTestId('store-closed');
+    expect(banner).toHaveTextContent('الطلبات متوقفة مؤقتًا');
+    expect(banner).toHaveTextContent('ضغط كبير، دقايق ونرجع');
+  });
+
+  it('handles the restaurant closing mid-checkout (409) by refreshing the status', async () => {
+    seedCart([{ key: '101', product: plain, quantity: 1, options: [] }]);
+    orderResponse = () => {
+      settings = { ...settings, status: { ...openStatus, is_open: false, accepting_orders: false, closes_at: null, message: 'المطعم مقفول دلوقتي.' } };
+      return json({ detail: 'المطعم مقفول دلوقتي.', code: 'restaurant_closed' }, 409);
+    };
+    renderApp('/checkout');
+    await screen.findByLabelText('العنوان بالتفصيل');
+    fillContact();
+    fireEvent.change(screen.getByLabelText('المنطقة'), { target: { value: 'مدينة نصر' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /تأكيد الطلب/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد الطلب/ }));
+    expect(await screen.findByTestId('store-closed')).toBeInTheDocument();
+    expect(screen.getAllByText(/المطعم مقفول دلوقتي/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /تأكيد الطلب/ })).toBeDisabled();
+  });
+});

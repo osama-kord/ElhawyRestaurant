@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     BranchListView,
     CategoryListView,
+    DeliveryZoneListView,
     OrderCreateView,
     OrderTrackingView,
     PaymobCheckoutView,
@@ -16,6 +17,8 @@ from .views_auth import CsrfView, LoginView, LogoutView, MeView
 from .views_manage import (
     ManageBranchListView,
     ManageBranchUpdateView,
+    ManageDeliveryZoneDetailView,
+    ManageDeliveryZoneListView,
     ManageOrderDetailView,
     ManageOrderListView,
     ManageOrderStatusView,
@@ -32,6 +35,7 @@ urlpatterns = [
     path("products/", ProductListView.as_view(), name="products"),
     path("products/<slug:slug>/", ProductDetailView.as_view(), name="product-detail"),
     path("branches/", BranchListView.as_view(), name="branches"),
+    path("delivery-zones/", DeliveryZoneListView.as_view(), name="delivery-zones"),
     path("orders/", OrderCreateView.as_view(), name="orders-create"),
     path(
         "orders/<uuid:order_number>/track/",
@@ -71,6 +75,12 @@ urlpatterns = [
     ),
     path("manage/settings/", ManageSettingsView.as_view(), name="manage-settings"),
     path("manage/stats/", ManageStatsView.as_view(), name="manage-stats"),
+    path("manage/delivery-zones/", ManageDeliveryZoneListView.as_view(), name="manage-zones"),
+    path(
+        "manage/delivery-zones/<int:pk>/",
+        ManageDeliveryZoneDetailView.as_view(),
+        name="manage-zone-detail",
+    ),
     path("manage/branches/", ManageBranchListView.as_view(), name="manage-branches"),
     path(
         "manage/branches/<int:pk>/",

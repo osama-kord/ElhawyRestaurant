@@ -63,3 +63,12 @@ def validate_coordinate(value: Decimal, minimum: int, maximum: int, label: str) 
 
 def quantize_money(value: Decimal) -> Decimal:
     return Decimal(value).quantize(Decimal("0.01"))
+
+
+def validate_weekdays(value) -> None:
+    if not isinstance(value, list) or any(
+        not isinstance(day, int) or isinstance(day, bool) or not 0 <= day <= 6 for day in value
+    ):
+        raise ValidationError("أيام الإغلاق يجب أن تكون أرقامًا من 0 (الاثنين) إلى 6 (الأحد).")
+    if len(set(value)) == 7:
+        raise ValidationError("لا يمكن إغلاق المطعم كل أيام الأسبوع.")

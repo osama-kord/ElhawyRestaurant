@@ -45,7 +45,7 @@ fi
 cd "$BACKEND"
 "$VENV/bin/python" manage.py migrate --noinput
 "$VENV/bin/python" manage.py collectstatic --noinput
-"$VENV/bin/python" manage.py seed_restaurant
+"$VENV/bin/python" manage.py seed_restaurant --if-empty
 
 WSGI_FILE="/var/www/${DOMAIN//./_}_wsgi.py"
 if [ -f "$WSGI_FILE" ]; then
