@@ -4,6 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { errorMessage } from '../../hooks/useApi';
 import type { OrderStatus } from '../../types';
+import { ReportsPanel } from './ReportsPanel';
 import styles from './Dashboard.module.css';
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
@@ -123,6 +124,7 @@ export function DashboardStatsPage() {
               </p>
             </div>
           </div>
+          <ReportsPanel />
         </>
       ) : null}
     </section>

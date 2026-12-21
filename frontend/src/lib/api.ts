@@ -18,6 +18,9 @@ import type {
   ManageCategory,
   ManageCategoryInput,
   StaffMember,
+  ActivityEntry,
+  ActivityFilters,
+  DailySummary,
   StaffInput,
   ManageSettingsPatch,
   OrderPayload,
@@ -117,6 +120,32 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+};
+
+/** Fetch a file (e.g. an Excel report) with the session cookie and hand it to the browser. */
+export const downloadFile = async (path: string, fallbackName: string) => {
+  let response: Response;
+  try {
+    response = await fetch(resolveUrl(path), { credentials: 'include' });
+  } catch {
+    throw new ApiError('تعذر الاتصال بالمطعم. تحقق من الاتصال وحاول مرة أخرى.', 0);
+  }
+  if (!response.ok) {
+    let details: unknown = null;
+    try { details = await response.json(); } catch { /* not JSON */ }
+    const data = (details && typeof details === 'object' ? details : {}) as Record<string, unknown>;
+    throw new ApiError(data.detail ? String(data.detail) : firstFieldMessage(details) || `حدث خطأ أثناء التنزيل (${response.status}).`, response.status, details);
+  }
+  const name = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/)?.[1] || fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return name;
 };
 
 const imageForm = (file: File) => {
@@ -232,6 +261,17 @@ export const api = {
     request<StaffMember>('/manage/staff/', { method: 'POST', body: JSON.stringify(input) }),
   manageUpdateStaff: (id: number, input: StaffInput) =>
     request<StaffMember>(`/manage/staff/${id}/`, { method: 'PATCH', body: JSON.stringify(input) }),
+  manageActivity: (filters: ActivityFilters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== '' && !(key === 'page' && value === 1)) params.set(key, String(value)); });
+    const query = params.toString();
+    return request<ApiList<ActivityEntry>>(`/manage/activity/${query ? `?${query}` : ''}`);
+  },
+  manageDailySummary: (date?: string) => request<DailySummary>(`/manage/reports/daily/${date ? `?date=${date}` : ''}`),
+  manageSendDailySummary: (date: string) =>
+    request<{ sent: number; devices: number }>('/manage/reports/daily/', { method: 'POST', body: JSON.stringify({ date }) }),
+  downloadOrdersExcel: (from: string, to: string) =>
+    downloadFile(`/manage/reports/orders.xlsx?from=${from}&to=${to}`, `elhawy-orders-${from}_${to}.xlsx`),
   manageSettings: () => request<Settings>('/manage/settings/'),
   manageStats: () => request<OwnerStats>('/manage/stats/'),
   manageSettingsPatch: (patch: ManageSettingsPatch) =>

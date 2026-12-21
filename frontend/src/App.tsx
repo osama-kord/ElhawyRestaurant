@@ -23,6 +23,7 @@ import { DashboardCouponsPage } from './pages/dashboard/CouponsPage';
 import { RequireStaff } from './pages/dashboard/RequireStaff';
 import { RequireManager } from './pages/dashboard/RequireManager';
 import { DashboardStaffPage } from './pages/dashboard/StaffPage';
+import { DashboardActivityPage } from './pages/dashboard/ActivityPage';
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
               <Route path="zones" element={<DashboardZonesPage />} />
               <Route path="coupons" element={<DashboardCouponsPage />} />
               <Route path="staff" element={<DashboardStaffPage />} />
+              <Route path="activity" element={<DashboardActivityPage />} />
             </Route>
           </Route>
         </Route>

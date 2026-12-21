@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Bike, ClipboardList, LogOut, MapPin, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, Bike, ClipboardList, History, LogOut, MapPin, Settings, TicketPercent, Users, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ROLE_LABELS, isManager } from './roles';
 import styles from './Dashboard.module.css';
@@ -14,6 +14,7 @@ const links = [
   { to: '/dashboard/zones', label: 'المناطق', icon: Bike, end: false, managers: true },
   { to: '/dashboard/branches', label: 'الفروع', icon: MapPin, end: false, managers: true },
   { to: '/dashboard/staff', label: 'الموظفين', icon: Users, end: false, managers: true },
+  { to: '/dashboard/activity', label: 'سجل الحركات', icon: History, end: false, managers: true },
   { to: '/dashboard/settings', label: 'الإعدادات', icon: Settings, end: false, managers: true },
 ];
 

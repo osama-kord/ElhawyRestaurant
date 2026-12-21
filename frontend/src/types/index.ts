@@ -388,3 +388,45 @@ export interface ManageDeliveryZoneInput {
   is_active: boolean;
   order?: number;
 }
+
+export type ActivityTarget = 'order' | 'product' | 'category' | 'settings' | 'coupon' | 'zone' | 'branch' | 'staff' | 'auth' | 'report';
+
+export interface ActivityEntry {
+  id: number;
+  created_at: string;
+  actor: number | null;
+  actor_name: string;
+  action: string;
+  target_type: ActivityTarget;
+  target_type_label: string;
+  target_id: string;
+  target_label: string;
+  summary: string;
+  changes: Array<{ field: string; label: string; old: string; new: string }>;
+}
+
+export interface ActivityFilters {
+  actor?: number | '';
+  type?: string;
+  date?: string;
+  q?: string;
+  page?: number;
+}
+
+export interface DailySummary {
+  date: string;
+  label: string;
+  current_day: string;
+  orders: number;
+  cancelled: number;
+  revenue: string;
+  avg_order: string;
+  delivery: number;
+  pickup: number;
+  discounts: string;
+  top: Array<{ name: string; quantity: number; revenue: string }>;
+  last_week_revenue: string;
+  change_vs_last_week: number | null;
+  busiest_hour: number | null;
+  message: { title: string; body: string };
+}
