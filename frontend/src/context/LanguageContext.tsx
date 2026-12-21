@@ -262,7 +262,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    document.title = language === 'ar' ? 'الحاوي | ELHAWY GRILL' : 'Elhawy Grill | الحاوي';
     try {
       localStorage.setItem(STORAGE_KEY, language);
     } catch {

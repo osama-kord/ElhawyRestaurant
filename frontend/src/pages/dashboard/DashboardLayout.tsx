@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BarChart3, Bike, ClipboardList, LogOut, MapPin, Settings, TicketPercent, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -16,6 +17,8 @@ const links = [
 export function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  // The orders page adds a "(2) new orders" prefix on top of this.
+  useEffect(() => { document.title = 'لوحة تحكم الحاوي'; }, []);
 
   const handleLogout = async () => {
     await logout();

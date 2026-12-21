@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, Flame, Search, SlidersHorizontal, UtensilsCrossed, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineNotice } from '../components/OfflineNotice';
@@ -7,7 +7,9 @@ import { ProductCard } from '../components/ProductCard';
 import { ProductGridSkeleton } from '../components/ProductGridSkeleton';
 import { useLanguage } from '../context/LanguageContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { useCategories, useProducts } from '../hooks/useApi';
+import { useCategories, useProduct, useProducts } from '../hooks/useApi';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { ProductDetailModal } from '../components/ProductDetailModal';
 import { cx, sortProducts } from '../lib/utils';
 import styles from './MenuPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
@@ -15,6 +17,14 @@ import { Eyebrow } from '../components/Eyebrow';
 export function MenuPage() {
   const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
+  // /menu/<slug> is a shareable link to one dish: the menu with that dish open.
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { data: sharedProduct, isError: sharedMissing } = useProduct(slug ?? '');
+  const closeShared = () => navigate({ pathname: '/menu', search: location.search }, { replace: true });
+  useEffect(() => { if (slug && sharedMissing) navigate({ pathname: '/menu', search: location.search }, { replace: true }); }, [slug, sharedMissing, navigate, location.search]);
+  useDocumentMeta(slug && sharedProduct ? sharedProduct.name : 'المنيو', slug && sharedProduct ? sharedProduct.description : undefined);
   const categoryParam = searchParams.get('category') || 'all';
   const searchParam = searchParams.get('search') || '';
   const [search, setSearch] = useState(searchParam);
@@ -76,6 +86,7 @@ export function MenuPage() {
           {!isLoading && visibleProducts.length > 0 && <div className={styles.menuFooterNote}><Flame size={17} /><span>{language === 'ar' ? 'كل طلب بيتحضّر طازة بعد ما تأكده. الأسعار بالجنيه المصري.' : 'Every order is prepared fresh after confirmation. Prices are in EGP.'}</span></div>}
         </div>
       </section>
+      {slug && sharedProduct && <ProductDetailModal product={sharedProduct} onClose={closeShared} />}
     </>
   );
 }

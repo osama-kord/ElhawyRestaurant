@@ -11,6 +11,7 @@ import { Logo } from './Logo';
 import { StoreStatusBadge } from './StoreStatus';
 import { SmartImage } from './SmartImage';
 import styles from './Header.module.css';
+import { InstallCard } from './InstallCard';
 
 export function Header() {
   const { t, language, toggleLanguage } = useLanguage();
@@ -156,6 +157,7 @@ export function Header() {
               {openingHours && <p><Clock3 size={17} /> {openingHours}</p>}
               {hasPhone && <a href={`tel:${settings.phone}`}><Phone size={17} /> <bdi>{settings.phone}</bdi></a>}
             </div>
+            <InstallCard compact />
             <Link to="/cart" className={`btn btnPrimary ${styles.drawerCart}`} onClick={closeDrawer}><ShoppingBag size={18} />{t('viewCart')}<span>{formatPrice(totals.total, settings.currency)}</span></Link>
           </div>
         </div>

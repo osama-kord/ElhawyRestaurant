@@ -43,6 +43,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="menu" element={<MenuPage />} />
+        <Route path="menu/:slug" element={<MenuPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="branches" element={<BranchesPage />} />
         <Route path="about" element={<AboutPage />} />

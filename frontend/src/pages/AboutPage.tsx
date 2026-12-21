@@ -5,8 +5,10 @@ import { SmartImage } from '../components/SmartImage';
 import { useLanguage } from '../context/LanguageContext';
 import styles from './AboutPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function AboutPage() {
+  useDocumentMeta('حكايتنا');
   const { t, language } = useLanguage();
   const ar = language === 'ar';
   const values = [

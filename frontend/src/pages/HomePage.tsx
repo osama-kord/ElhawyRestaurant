@@ -11,8 +11,10 @@ import styles from './HomePage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
 import { StoreStatusBadge } from '../components/StoreStatus';
 import { RecentOrderCard } from '../components/RecentOrderCard';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function HomePage() {
+  useDocumentMeta(undefined);
   const { t, language } = useLanguage();
   const { data: products, isLoading } = useProducts({ popular: true });
   const { data: categories, isLoading: categoriesLoading } = useCategories();

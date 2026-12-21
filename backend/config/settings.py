@@ -201,6 +201,8 @@ if env_bool("USE_X_FORWARDED_PROTO", not DEBUG):
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")
+# Public origin used in share links, canonical URLs and the sitemap. Empty = the request's host.
+PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "").rstrip("/")
 BACKEND_BASE_URL = os.getenv("BACKEND_BASE_URL", "http://localhost:8000").rstrip("/")
 PAYMOB_BASE_URL = os.getenv("PAYMOB_BASE_URL", "https://accept.paymob.com").rstrip("/")
 PAYMOB_CHECKOUT_BASE_URL = os.getenv(

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Clock3, Flame, Info, Leaf, Plus, X } from 'lucide-react';
+import { Check, Clock3, Flame, Info, Leaf, Plus, Share2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useDialog } from '../hooks/useDialog';
@@ -8,11 +8,14 @@ import { cx, formatPrice, optionSelectionErrors, optionsTotal } from '../lib/uti
 import type { Product, ProductOptionGroup, SelectedOption } from '../types';
 import { QuantityControl } from './QuantityControl';
 import { SmartImage } from './SmartImage';
+import { useToast } from '../context/ToastContext';
+import { dishUrl, shareLink } from '../lib/share';
 import styles from './ProductDetailModal.module.css';
 
 export function ProductDetailModal({ product, onClose }: { product: Product; onClose: () => void }) {
   const { t, language } = useLanguage();
   const { addItem } = useCart();
+  const { toast } = useToast();
   const { data: settings } = useSettings();
   const { data: fetched } = useProduct(product.slug);
   const current = fetched || product;
@@ -52,6 +55,15 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
       return inGroup >= group.max_select ? currentIds : [...currentIds, optionId];
     });
   };
+  const share = async () => {
+    const result = await shareLink({
+      title: current.name,
+      text: language === 'ar' ? `جرّب ${current.name} من ${settings.name}` : `Try ${current.name} from ${settings.name}`,
+      url: dishUrl(current.slug),
+    });
+    if (result === 'copied') toast(language === 'ar' ? 'اتنسخ لينك الطبق' : 'Dish link copied');
+    else if (result === 'failed') toast(language === 'ar' ? 'مقدرناش ننسخ اللينك' : 'Could not copy the link', 'error');
+  };
   const add = () => {
     if (Object.keys(errors).length) {
       setShowErrors(true);
@@ -75,8 +87,13 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
           <div className={styles.visualShade} />
         </div>
         <div className={styles.content}>
-          <span className={styles.category}>{current.category_name}</span>
-          <h2 id="product-dialog-title">{current.name}</h2>
+          <div className={styles.titleRow}>
+            <div>
+              <span className={styles.category}>{current.category_name}</span>
+              <h2 id="product-dialog-title">{current.name}</h2>
+            </div>
+            <button type="button" className={styles.share} onClick={share} aria-label={language === 'ar' ? `شارك ${current.name}` : `Share ${current.name}`}><Share2 size={18} /></button>
+          </div>
           <div className={styles.meta}>
             <span><Clock3 size={16} />{current.preparation_minutes} {t('minutes')}</span>
             {current.calories != null && <span><Leaf size={16} />{current.calories} {t('calories')}</span>}

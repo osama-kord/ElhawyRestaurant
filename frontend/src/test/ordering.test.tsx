@@ -74,7 +74,7 @@ beforeEach(() => {
     if (url.includes('/branches/')) return json(demoBranches);
     if (url.includes('/delivery-zones/')) return json(settings.has_delivery_zones ? zones : []);
     const detail = /\/products\/([\w-]+)\/$/.exec(new URL(url, 'http://x').pathname);
-    if (detail) return json([plain, kebab].find((product) => product.slug === detail[1]) ?? {}, 200);
+    if (detail) { const found = [plain, kebab].find((product) => product.slug === detail[1]); return found ? json(found) : json({ detail: 'مش موجود' }, 404); }
     if (url.includes('/products/')) return json([plain, kebab]);
     return json({});
   });
@@ -239,5 +239,44 @@ describe('order again', () => {
     expect(await screen.findByText(/مش متاح دلوقتي: طبق اتشال/)).toBeInTheDocument();
     await waitFor(() => expect(JSON.parse(localStorage.getItem('elhawy-cart-v2')!)).toHaveLength(1));
     expect(JSON.parse(localStorage.getItem('elhawy-cart-v2')!)[0].key).toBe('102:12');
+  });
+});
+
+describe('shareable dish links', () => {
+  it('opens the dish straight from /menu/<slug> and closes back to the menu', async () => {
+    renderApp('/menu/kebab');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'كباب مشوي' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toMatch(/^كباب مشوي \| /));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByRole('button', { name: 'أضف للسلة: كفتة سادة' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toMatch(/^المنيو \| /));
+  });
+
+  it('falls back to the plain menu for a dish that does not exist', async () => {
+    renderApp('/menu/no-such-dish');
+    expect(await screen.findByRole('button', { name: 'أضف للسلة: كفتة سادة' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/products/no-such-dish/'))).toBe(true));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('copies the dish link when the phone has no share sheet', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    renderApp('/menu/kebab');
+    fireEvent.click(await screen.findByRole('button', { name: 'شارك كباب مشوي' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/menu/kebab`));
+    expect(await screen.findByText('اتنسخ لينك الطبق')).toBeInTheDocument();
+  });
+
+  it('uses the native share sheet when there is one', async () => {
+    const share = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    renderApp('/menu/kebab');
+    fireEvent.click(await screen.findByRole('button', { name: 'شارك كباب مشوي' }));
+    await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: `${window.location.origin}/menu/kebab`, title: 'كباب مشوي' })));
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
   });
 });

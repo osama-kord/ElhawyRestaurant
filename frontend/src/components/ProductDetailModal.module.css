@@ -10,6 +10,10 @@
 .visualBadges .offerBadge { background: var(--saffron); }
 .content { padding: clamp(2rem, 4vw, 3.25rem); overflow-y: auto; }
 .category { color: var(--olive); font-size: .75rem; font-weight: 800; }
+.titleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.share { display: grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; margin-top: .3rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--espresso); background: rgba(255, 255, 255, .6); transition: background .2s, border-color .2s; }
+.share:hover { border-color: var(--saffron); background: #fff; }
+.share:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
 .content h2 { margin-block: .45rem .75rem; font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; line-height: 1.2; letter-spacing: -.04em; }
 .meta { display: flex; flex-wrap: wrap; gap: 1rem; color: var(--muted); font-size: .75rem; }
 .meta span { display: inline-flex; align-items: center; gap: .4rem; }

@@ -20,3 +20,4 @@ backend/staticfiles/
 .DS_Store
 Thumbs.db
 backend/backups/
+backend/media/og/

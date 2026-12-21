@@ -6,7 +6,10 @@ import App from './App';
 import { CartProvider } from './context/CartContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { ToastProvider } from './context/ToastContext';
+import { listenForInstallPrompt } from './lib/pwa';
 import './index.css';
+
+listenForInstallPrompt();
 
 const queryClient = new QueryClient({
   defaultOptions: {

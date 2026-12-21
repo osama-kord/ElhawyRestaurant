@@ -15,8 +15,10 @@ import { StoreClosedBanner } from '../components/StoreStatus';
 import { CartSuggestions } from '../components/CartSuggestions';
 import styles from './CartPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function CartPage() {
+  useDocumentMeta('السلة');
   const { t } = useLanguage();
   const { items, itemCount, fulfillmentType, setFulfillmentType, updateQuantity, removeItem, clearCart, totals, isProductsFallback, deliveryZone } = useCart();
   const { data: settings } = useSettings();

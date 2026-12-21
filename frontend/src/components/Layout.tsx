@@ -7,6 +7,7 @@ import { useSettings } from '../hooks/useApi';
 import { formatPrice, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import { Header } from './Header';
 import { Footer } from './Footer';
+import { NetworkBanner } from './NetworkBanner';
 import styles from './Layout.module.css';
 
 function Breadcrumb() {
@@ -65,6 +66,7 @@ export function Layout() {
   return (
     <>
       <a href="#main-content" className="skipLink">{t('skipToContent')}</a>
+      <NetworkBanner />
       <Header />
       <Breadcrumb />
       <main id="main-content"><Outlet /></main>

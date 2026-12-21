@@ -7,8 +7,10 @@ import { useLanguage } from '../context/LanguageContext';
 import { useProducts } from '../hooks/useApi';
 import styles from './OffersPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function OffersPage() {
+  useDocumentMeta('العروض');
   const { t, language } = useLanguage();
   const { data: products, isLoading, isFallback } = useProducts();
   const offers = products.filter((product) => product.old_price && Number(product.old_price) > Number(product.price)).sort((a, b) => (1 - Number(a.price) / Number(a.old_price!)) - (1 - Number(b.price) / Number(b.old_price!))).reverse();

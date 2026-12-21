@@ -7,8 +7,10 @@ import { useSettings } from '../hooks/useApi';
 import { formatOpeningHours, isPhoneConfigured, whatsappUrl } from '../lib/utils';
 import styles from './ContactPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export function ContactPage() {
+  useDocumentMeta('كلّمنا');
   const { t, language } = useLanguage();
   const { data: settings, isFallback } = useSettings();
   const { toast } = useToast();

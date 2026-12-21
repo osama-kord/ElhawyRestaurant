@@ -15,6 +15,7 @@ import { queryKeys, useBranches, useCreateOrder, useCreatePaymobCheckout, useSet
 import { cx, isLineAvailable, normalizePhone } from '../lib/utils';
 import type { PaymentMethod } from '../types';
 import styles from './CheckoutPage.module.css';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 interface CheckoutFields { customer_name: string; phone: string; email: string; address: string; area: string; branch: string; notes: string; }
 
@@ -33,6 +34,7 @@ const saveProfile = (fields: CheckoutFields) => {
 const newIdempotencyKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2, 12)}`);
 
 export function CheckoutPage() {
+  useDocumentMeta('إتمام الطلب');
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart, deliveryZone, coupon, setCoupon } = useCart();
