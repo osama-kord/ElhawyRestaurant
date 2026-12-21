@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoProducts, demoSettings } from '../lib/demo';
-import { calculateCartTotals, sortProducts, whatsappUrl } from '../lib/utils';
+import { calculateCartTotals, formatPrice, sortProducts, whatsappUrl } from '../lib/utils';
 import type { CartItem } from '../types';
 
 const items: CartItem[] = [
@@ -45,5 +45,21 @@ describe('menu helpers', () => {
 
   it('creates an encoded WhatsApp link', () => {
     expect(whatsappUrl('+20 100 123 4567', 'مرحبا بالحاوي')).toContain('https://wa.me/201001234567?text=');
+  });
+});
+
+describe('formatPrice', () => {
+  it('uses Latin digits and the Arabic currency label by default', () => {
+    document.documentElement.lang = 'ar';
+    expect(formatPrice(45, 'EGP')).toBe('45 ج.م');
+    expect(formatPrice('1250.5', 'EGP')).toBe('1,250.50 ج.م');
+  });
+  it('puts the currency code first in English', () => {
+    document.documentElement.lang = 'en';
+    expect(formatPrice(45, 'EGP')).toBe('EGP 45');
+    document.documentElement.lang = 'ar';
+  });
+  it('treats invalid values as zero', () => {
+    expect(formatPrice('abc', 'EGP')).toBe('0 ج.م');
   });
 });

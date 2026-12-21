@@ -120,8 +120,8 @@ export const useBranches = () => {
 
 export const useCreateOrder = () => {
   const queryClient = useQueryClient();
-  return useMutation<OrderResponse, Error, OrderPayload>({
-    mutationFn: api.createOrder,
+  return useMutation<OrderResponse, Error, { payload: OrderPayload; idempotencyKey: string }>({
+    mutationFn: ({ payload, idempotencyKey }) => api.createOrder(payload, idempotencyKey),
     onSuccess: (order) => queryClient.setQueryData(queryKeys.order(order.order_number), order),
   });
 };

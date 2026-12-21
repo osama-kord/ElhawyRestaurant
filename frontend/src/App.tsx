@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom';
+import { Outlet, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { AboutPage } from './pages/AboutPage';
 import { BranchesPage } from './pages/BranchesPage';
@@ -22,14 +23,17 @@ import { RequireStaff } from './pages/dashboard/RequireStaff';
 export default function App() {
   return (
     <Routes>
-      <Route path="dashboard/login" element={<DashboardLoginPage />} />
-      <Route path="dashboard" element={<RequireStaff />}>
-        <Route element={<DashboardLayout />}>
-          <Route index element={<DashboardOrdersPage />} />
-          <Route path="stats" element={<DashboardStatsPage />} />
-          <Route path="menu" element={<DashboardMenuPage />} />
-          <Route path="settings" element={<DashboardSettingsPage />} />
-          <Route path="branches" element={<DashboardBranchesPage />} />
+      {/* Staff session checks only run inside the dashboard, never for customers. */}
+      <Route element={<AuthProvider><Outlet /></AuthProvider>}>
+        <Route path="dashboard/login" element={<DashboardLoginPage />} />
+        <Route path="dashboard" element={<RequireStaff />}>
+          <Route element={<DashboardLayout />}>
+            <Route index element={<DashboardOrdersPage />} />
+            <Route path="stats" element={<DashboardStatsPage />} />
+            <Route path="menu" element={<DashboardMenuPage />} />
+            <Route path="settings" element={<DashboardSettingsPage />} />
+            <Route path="branches" element={<DashboardBranchesPage />} />
+          </Route>
         </Route>
       </Route>
       <Route element={<Layout />}>

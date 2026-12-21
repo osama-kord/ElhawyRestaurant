@@ -30,3 +30,21 @@
 .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .75rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 .tags span { display: inline-flex; align-items: center; gap: .25rem; color: #8a786a; font-size: .62rem; }
 @media (max-width: 520px) { .imageWrap { height: 14rem; } .body { padding: 1rem; } }
+
+/* Phones: delivery-app style row card — more dishes per screen, faster to scan and add. */
+@media (max-width: 560px) {
+  .card { display: flex; align-items: stretch; min-height: 9.25rem; border-radius: 1.1rem; }
+  .card:hover { transform: none; }
+  .imageWrap { order: 2; flex: 0 0 8.4rem; height: auto; min-height: 8.4rem; margin: .65rem; margin-inline-start: 0; border-radius: .9rem; }
+  .body { display: flex; flex: 1; min-width: 0; flex-direction: column; padding: .85rem .9rem; }
+  .categoryRow { margin-bottom: .25rem; font-size: .62rem; }
+  .titleButton h3 { font-size: 1rem; line-height: 1.4; }
+  .body > p { min-height: 0; margin-top: .2rem; font-size: .72rem; line-height: 1.7; }
+  .bottom { margin-top: auto; padding-top: .5rem; }
+  .priceWrap .price { font-size: .98rem; }
+  .detailsButton, .tags { display: none; }
+  .badges { inset-inline-start: .4rem; top: .4rem; }
+  .badges span { padding: .25rem .45rem; font-size: .56rem; }
+  .popular { display: none !important; }
+  .quickAdd { inset-inline-end: .4rem; bottom: .4rem; width: 2.35rem; height: 2.35rem; }
+}

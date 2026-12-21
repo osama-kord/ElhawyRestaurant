@@ -1,13 +1,19 @@
 import type { CartItem, FulfillmentType, OpeningHours, Settings } from '../types';
 
-export const formatPrice = (value: number | string | null | undefined, currency = 'ج.م') => {
+const CURRENCY_LABELS: Record<string, { ar: string; en: string }> = {
+  EGP: { ar: 'ج.م', en: 'EGP' },
+  'ج.م': { ar: 'ج.م', en: 'EGP' },
+};
+
+/** Prices always use Latin digits (like phone numbers) and a localized currency label. */
+export const formatPrice = (value: number | string | null | undefined, currency = 'EGP') => {
   const amount = Number(value ?? 0);
   const safeAmount = Number.isFinite(amount) ? amount : 0;
-  try {
-    return `${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(safeAmount)} ${currency}`;
-  } catch {
-    return `${safeAmount.toFixed(2)} ${currency}`;
-  }
+  const language = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar';
+  const label = CURRENCY_LABELS[currency]?.[language] ?? currency;
+  const digits = Number.isInteger(safeAmount) ? 0 : 2;
+  const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(safeAmount);
+  return language === 'en' ? `${label} ${number}` : `${number} ${label}`;
 };
 
 export const calculateCartTotals = (

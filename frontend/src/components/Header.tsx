@@ -18,6 +18,17 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
+  // Publish the real header height so sticky bars (menu categories) sit right under it.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = headerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const update = () => document.documentElement.style.setProperty('--sticky-offset', `${element.offsetHeight}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm);
@@ -62,7 +73,7 @@ export function Header() {
   const openingHours = formatOpeningHours(settings.opening_hours);
 
   return (
-    <header className={styles.header}>
+    <header ref={headerRef} className={styles.header}>
       <div className={styles.utilityBar}>
         <div className={`container ${styles.utilityInner}`}>
           <span className={styles.fireNote}><Flame size={14} /> {language === 'ar' ? 'النار شغالة.. والطعم أحلى' : 'The grill is on'}</span>

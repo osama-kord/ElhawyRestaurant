@@ -118,8 +118,13 @@ export const api = {
   },
   product: (slug: string) => request<Product>(`/products/${encodeURIComponent(slug)}/`),
   branches: () => collectPages<Branch>('/branches/').then((items) => items.filter((item) => item.is_active !== false).sort((a, b) => a.order - b.order)),
-  createOrder: (payload: OrderPayload) =>
-    request<OrderResponse>('/orders/', { method: 'POST', body: JSON.stringify(payload) }),
+  // The idempotency key makes a retried submit (double tap, flaky network) return the same order.
+  createOrder: (payload: OrderPayload, idempotencyKey?: string) =>
+    request<OrderResponse>('/orders/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }),
   createPaymobCheckout: (orderNumber: string) =>
     request<PaymentCheckoutResponse>(`/orders/${encodeURIComponent(orderNumber)}/payments/paymob/`, { method: 'POST' }),
   trackOrder: (orderNumber: string) =>

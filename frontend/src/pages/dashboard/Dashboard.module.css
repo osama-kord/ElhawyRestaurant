@@ -147,3 +147,27 @@
 @media (max-width: 900px) {
   .statsGrid { grid-template-columns: 1fr; }
 }
+/* Order card extras */
+.waitTag { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .55rem; border-radius: 999px; color: #5b4a3d; background: #f1e9df; font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.waitLate { color: #9b2c22; background: #fde3de; }
+.notesBox { margin: 0; padding: .6rem .75rem; border-inline-start: 3px solid var(--saffron); border-radius: .5rem; color: #4a3a2e; background: #fff6e4; font-size: .82rem; line-height: 1.7; white-space: pre-line; }
+.newOrdersBanner { display: flex; width: 100%; align-items: center; justify-content: center; gap: .6rem; margin-bottom: 1rem; padding: .85rem 1rem; border: 0; border-radius: .9rem; color: #1e1109; background: var(--saffron); font-weight: 800; box-shadow: 0 8px 24px rgba(245,163,24,.35); animation: dashPulse 1.6s ease-in-out infinite; }
+@keyframes dashPulse { 50% { box-shadow: 0 8px 34px rgba(245,163,24,.6); } }
+
+/* Mobile: compact top bar + app-style bottom tabs, so orders get the whole screen. */
+@media (max-width: 900px) {
+  .sidebar { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .5rem; padding: .7rem 1rem; box-shadow: 0 6px 20px rgba(20,10,4,.18); }
+  .brandName { font-size: 1.05rem; }
+  .brandSub { font-size: .7rem; }
+  .sidebarFooter { gap: .6rem; }
+  .userName { display: none; }
+  .logoutBtn { padding: .5rem .8rem; font-size: .75rem; }
+  .nav { position: fixed; z-index: 50; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: .35rem .35rem calc(.35rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--white-line); background: rgba(30,17,9,.97); backdrop-filter: blur(10px); }
+  .navLink { flex-direction: column; justify-content: center; gap: .2rem; padding: .45rem .2rem; border-radius: .7rem; font-size: .68rem; text-align: center; }
+  .main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 900px) {
+  .tabs { flex-wrap: nowrap; margin-inline: -1.25rem; padding-inline: 1.25rem; padding-bottom: .25rem; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; }
+}

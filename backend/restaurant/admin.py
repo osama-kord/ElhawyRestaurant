@@ -7,6 +7,7 @@ from .models import (
     Category,
     Order,
     OrderItem,
+    OrderStatusEvent,
     PaymentAttempt,
     PaymentEvent,
     Product,
@@ -170,28 +171,41 @@ class OrderItemInline(admin.TabularInline):
         return field
 
 
+class OrderStatusEventInline(admin.TabularInline):
+    model = OrderStatusEvent
+    extra = 0
+    can_delete = False
+    fields = ("status", "created_at")
+    readonly_fields = ("status", "created_at")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
-        "order_number", "customer_name", "phone", "status", "payment_status",
+        "code", "customer_name", "phone", "status", "payment_status",
         "fulfillment_type", "total", "created_at",
     )
     list_filter = (
         "status", "payment_status", "fulfillment_type", "payment_method", "branch", "created_at"
     )
     search_fields = (
-        "order_number", "customer_name", "phone", "email", "area", "address"
+        "code", "order_number", "customer_name", "phone", "email", "area", "address"
     )
     readonly_fields = (
-        "order_number", "status", "payment_method", "payment_status", "subtotal",
-        "delivery_fee", "total", "created_at"
+        "code", "order_number", "status", "payment_method", "payment_status", "subtotal",
+        "delivery_fee", "total", "eta_minutes", "created_at", "updated_at"
     )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
     autocomplete_fields = ("branch",)
-    inlines = [OrderItemInline]
+    inlines = [OrderItemInline, OrderStatusEventInline]
     fieldsets = (
-        ("الطلب", {"fields": ("order_number", "status", "created_at")}),
+        ("الطلب", {"fields": (
+            "code", "order_number", "status", "eta_minutes", "created_at", "updated_at"
+        )}),
         ("العميل", {"fields": ("customer_name", "phone", "email")}),
         ("التوصيل والاستلام", {
             "fields": (

@@ -29,3 +29,5 @@
 @media (max-width: 820px) { .toolbar { align-items: stretch; flex-direction: column; } .toolbarActions { justify-content: space-between; padding: .6rem .75rem 0; border-top: 1px solid var(--line); } .sortBox { border: 0; } }
 @media (max-width: 700px) { .productGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } .categoryBar { margin-inline: -.75rem; padding-inline: .75rem; } }
 @media (max-width: 470px) { .productGrid { grid-template-columns: 1fr; } .resultsHeader { align-items: start; flex-direction: column; gap: .5rem; } .menuFooterNote { align-items: start; } }
+/* Categories stay reachable while scrolling a long menu. */
+.categoryBar { position: sticky; z-index: 20; top: var(--sticky-offset, 100px); margin-block: 1.25rem; padding-block: .6rem; background: linear-gradient(var(--cream) 82%, rgba(250, 245, 238, 0)); }

@@ -1,3 +1,4 @@
+import { formatPrice } from '../../lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -23,7 +24,7 @@ const BADGE_STYLES: Record<OrderStatus, string> = {
   cancelled: styles.badgeCancelled,
 };
 
-const money = (value: number | string, currency: string) => `${Number(value).toFixed(2)} ${currency}`;
+const money = (value: number | string, currency: string) => formatPrice(value, currency);
 const dayLabel = (date: string) =>
   new Intl.DateTimeFormat('ar-EG', { weekday: 'short' }).format(new Date(`${date}T12:00:00`));
 

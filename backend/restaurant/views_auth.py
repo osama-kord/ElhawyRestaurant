@@ -10,10 +10,29 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
+
+UserSchema = inline_serializer("StaffUser", {
+    "username": serializers.CharField(),
+    "is_staff": serializers.BooleanField(),
+    "is_superuser": serializers.BooleanField(),
+})
+LoginSchema = inline_serializer("LoginRequest", {
+    "username": serializers.CharField(),
+    "password": serializers.CharField(),
+})
+OkSchema = inline_serializer("Ok", {"ok": serializers.BooleanField()})
 
 
 class AuthThrottle(ScopedRateThrottle):
     scope = "auth"
+
+
+class SessionThrottle(ScopedRateThrottle):
+    """Cheap session checks must not consume the login brute-force budget."""
+
+    scope = "session"
 
 
 def user_payload(user) -> dict:
@@ -31,6 +50,7 @@ class LoginView(APIView):
     throttle_classes = [AuthThrottle]
     throttle_scope = "auth"
 
+    @extend_schema(request=LoginSchema, responses={200: UserSchema})
     def post(self, request: Request) -> Response:
         username = str(request.data.get("username", "")).strip()
         password = str(request.data.get("password", ""))
@@ -57,9 +77,10 @@ class LoginView(APIView):
 class LogoutView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
-    throttle_scope = "auth"
+    throttle_classes = [SessionThrottle]
+    throttle_scope = "session"
 
+    @extend_schema(request=None, responses={200: OkSchema})
     def post(self, request: Request) -> Response:
         logout(request)
         return Response({"ok": True})
@@ -69,9 +90,10 @@ class LogoutView(APIView):
 class MeView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
-    throttle_scope = "auth"
+    throttle_classes = [SessionThrottle]
+    throttle_scope = "session"
 
+    @extend_schema(responses={200: UserSchema})
     def get(self, request: Request) -> Response:
         user = request.user
         if not user.is_authenticated or not user.is_staff:
@@ -86,8 +108,9 @@ class MeView(APIView):
 class CsrfView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
-    throttle_scope = "auth"
+    throttle_classes = [SessionThrottle]
+    throttle_scope = "session"
 
+    @extend_schema(responses={200: OkSchema})
     def get(self, request: Request) -> Response:
         return Response({"ok": True})

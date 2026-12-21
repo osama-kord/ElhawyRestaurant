@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.db import transaction
 
-from ..models import Order
+from ..models import Order, OrderStatusEvent
 from .whatsapp import enqueue_order_notifications
 
 ALLOWED_TRANSITIONS = {
@@ -32,7 +32,8 @@ def transition_order_status(order: Order, new_status: str) -> bool:
         raise ValueError("Online orders must be paid before preparation.")
 
     locked.status = new_status
-    locked.save(update_fields=["status"])
+    locked.save(update_fields=["status", "updated_at"])
+    OrderStatusEvent.objects.create(order=locked, status=new_status)
     enqueue_order_notifications(
         locked,
         f"status_{new_status}",

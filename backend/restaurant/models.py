@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 import uuid
 from decimal import Decimal
 
@@ -261,6 +262,12 @@ class Order(models.Model):
     order_number = models.UUIDField(
         default=uuid.uuid4, unique=True, editable=False
     )
+    # Short reference customers can read out on the phone; the UUID stays the secret link.
+    code = models.CharField(max_length=8, unique=True, editable=False)
+    # Client-generated key that makes retrying POST /orders/ safe on flaky mobile networks.
+    idempotency_key = models.CharField(
+        max_length=64, unique=True, blank=True, null=True, editable=False
+    )
     customer_name = models.CharField(
         max_length=80, validators=[ARABIC_NAME, validate_non_blank]
     )
@@ -298,7 +305,11 @@ class Order(models.Model):
     status = models.CharField(
         max_length=16, choices=STATUS_CHOICES, default="pending", db_index=True
     )
+    eta_minutes = models.PositiveSmallIntegerField(
+        default=0, help_text="الوقت المتوقع للتجهيز (وللتوصيل إن وجد) بالدقائق."
+    )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "طلب"
@@ -341,7 +352,15 @@ class Order(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.order_number} - {self.customer_name}"
+        return f"#{self.code} - {self.customer_name}"
+
+    @staticmethod
+    def generate_code() -> str:
+        for _ in range(20):
+            code = f"{secrets.randbelow(900000) + 100000}"
+            if not Order.objects.filter(code=code).exists():
+                return code
+        raise RuntimeError("Could not generate a unique order code.")
 
     def clean(self) -> None:
         super().clean()
@@ -356,11 +375,32 @@ class Order(models.Model):
             raise ValidationError({"total": "إجمالي الطلب يجب أن يساوي قيمة الأصناف ورسوم التوصيل."})
 
     def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = self.generate_code()
         self.phone = normalize_phone(self.phone)
         self.subtotal = quantize_money(self.subtotal)
         self.delivery_fee = quantize_money(self.delivery_fee)
         self.total = quantize_money(self.total)
         super().save(*args, **kwargs)
+
+
+class OrderStatusEvent(models.Model):
+    """Append-only timeline of status changes, shown to customers while tracking."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_events")
+    status = models.CharField(max_length=16, choices=Order.STATUS_CHOICES)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "تغيير حالة"
+        verbose_name_plural = "سجل حالات الطلب"
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["order", "created_at"], name="order_status_event_idx")
+        ]
+
+    def __str__(self) -> str:
+        return f"#{self.order.code} → {self.status}"
 
 
 class OrderItem(models.Model):

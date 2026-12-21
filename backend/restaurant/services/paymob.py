@@ -13,7 +13,7 @@ from urllib.parse import quote, urlencode
 from django.conf import settings
 from django.db import transaction
 
-from ..models import Order, PaymentAttempt, PaymentEvent, RestaurantSettings
+from ..models import Order, OrderStatusEvent, PaymentAttempt, PaymentEvent, RestaurantSettings
 from ..validators import quantize_money
 from .whatsapp import enqueue_order_notifications
 
@@ -317,7 +317,8 @@ def process_webhook(payload: dict, provided_hmac: str) -> dict[str, bool]:
                 order.payment_status = "paid"
             if order.status == "pending":
                 order.status = "confirmed"
-            order.save(update_fields=["payment_status", "status"])
+                OrderStatusEvent.objects.create(order=order, status="confirmed")
+            order.save(update_fields=["payment_status", "status", "updated_at"])
             enqueue_order_notifications(
                 order, "payment_paid", status_label=order.get_status_display()
             )
@@ -327,7 +328,7 @@ def process_webhook(payload: dict, provided_hmac: str) -> dict[str, bool]:
             attempt.save(update_fields=["status", "transaction_id", "updated_at"])
             if order.payment_status == "paid":
                 order.payment_status = "refunded"
-                order.save(update_fields=["payment_status"])
+                order.save(update_fields=["payment_status", "updated_at"])
             enqueue_order_notifications(
                 order, "payment_refunded", status_label=order.get_payment_status_display()
             )
@@ -338,7 +339,7 @@ def process_webhook(payload: dict, provided_hmac: str) -> dict[str, bool]:
                 attempt.error_code = str(_nested(obj, "data.txn_response_code") or "")[:40]
                 attempt.save(update_fields=["status", "transaction_id", "error_code", "updated_at"])
                 order.payment_status = "failed"
-                order.save(update_fields=["payment_status"])
+                order.save(update_fields=["payment_status", "updated_at"])
                 enqueue_order_notifications(
                     order, "payment_failed", status_label=order.get_payment_status_display()
                 )

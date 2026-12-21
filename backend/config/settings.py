@@ -66,6 +66,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
     "corsheaders",
     "restaurant.apps.RestaurantConfig",
 ]
@@ -145,20 +147,37 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    # Public reads are generous: many Egyptian mobile users share one carrier IP (CGNAT).
     "DEFAULT_THROTTLE_RATES": {
-        "read": "120/minute",
-        "order_create": "10/hour",
-        "payment_create": "20/hour",
-        "payment_webhook": "240/minute",
-        "auth": "20/minute",
-        "manage": "240/minute",
+        "read": os.getenv("THROTTLE_READ", "1200/minute"),
+        "order_create": os.getenv("THROTTLE_ORDER_CREATE", "20/hour"),
+        "payment_create": os.getenv("THROTTLE_PAYMENT_CREATE", "30/hour"),
+        "payment_webhook": "600/minute",
+        "auth": os.getenv("THROTTLE_AUTH", "30/minute"),
+        "session": "300/minute",
+        "manage": "600/minute",
     },
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "restaurant.exceptions.api_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
         "rest_framework.renderers.BrowsableAPIRenderer",
     ],
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Elhawy Restaurant API",
+    "DESCRIPTION": (
+        "Public ordering API and staff management API for Elhawy Restaurant. "
+        "Errors always use {\"detail\": ...} or {field: [messages]} with Arabic text."
+    ),
+    "VERSION": "1.1.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -201,6 +220,9 @@ PAYMOB_ENABLED = all([
     PAYMOB_PUBLIC_KEY,
     PAYMOB_CARD_INTEGRATION_ID,
 ])
+
+# Minutes added to the kitchen estimate for delivery orders.
+ORDER_DELIVERY_MINUTES = int(os.getenv("ORDER_DELIVERY_MINUTES", "30"))
 
 WHATSAPP_ENABLED = env_bool("WHATSAPP_ENABLED", False)
 WHATSAPP_BASE_URL = os.getenv(

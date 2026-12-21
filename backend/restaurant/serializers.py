@@ -12,10 +12,19 @@ from .models import (
     Category,
     Order,
     OrderItem,
+    OrderStatusEvent,
     Product,
     RestaurantSettings,
 )
 from .validators import ARABIC_NAME, normalize_phone, quantize_money, validate_phone
+
+
+def _context_currency(serializer: serializers.Serializer) -> str:
+    """Read the currency once per response instead of once per order (avoids N+1)."""
+    context = serializer.context
+    if "_currency" not in context:
+        context["_currency"] = RestaurantSettings.get_solo().currency
+    return context["_currency"]
 
 
 def image_url(image) -> str | None:
@@ -28,12 +37,22 @@ def image_url(image) -> str | None:
 
 
 class RestaurantSettingsSerializer(serializers.ModelSerializer):
+    online_payment_enabled = serializers.SerializerMethodField()
+    delivery_minutes = serializers.SerializerMethodField()
+
     class Meta:
         model = RestaurantSettings
         fields = [
             "id", "name", "tagline", "phone", "whatsapp", "address",
             "opening_hours", "delivery_fee", "minimum_order", "currency",
+            "online_payment_enabled", "delivery_minutes",
         ]
+
+    def get_online_payment_enabled(self, obj) -> bool:
+        return bool(settings.PAYMOB_ENABLED)
+
+    def get_delivery_minutes(self, obj) -> int:
+        return settings.ORDER_DELIVERY_MINUTES
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -284,7 +303,14 @@ class OrderCreateSerializer(serializers.Serializer):
             else Decimal("0.00")
         )
         total = quantize_money(subtotal + delivery_fee)
+        eta_minutes = max(
+            (products[product_id].preparation_minutes for product_id in merged), default=15
+        )
+        if validated_data["fulfillment_type"] == "delivery":
+            eta_minutes += settings.ORDER_DELIVERY_MINUTES
         order = Order.objects.create(
+            idempotency_key=validated_data.get("idempotency_key") or None,
+            eta_minutes=eta_minutes,
             customer_name=validated_data["customer_name"],
             phone=validated_data["phone"],
             email=validated_data.get("email", ""),
@@ -312,6 +338,7 @@ class OrderCreateSerializer(serializers.Serializer):
             )
             for product_id, quantity in merged.items()
         ])
+        OrderStatusEvent.objects.create(order=order, status=order.status, created_at=order.created_at)
         return order
 
 
@@ -323,8 +350,17 @@ class OrderItemSerializer(serializers.ModelSerializer):
         ]
 
 
+class OrderStatusEventSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = OrderStatusEvent
+        fields = ["status", "status_display", "created_at"]
+
+
 class OrderDetailSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
+    timeline = OrderStatusEventSerializer(source="status_events", many=True, read_only=True)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default=None)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     fulfillment_display = serializers.CharField(source="get_fulfillment_type_display", read_only=True)
@@ -334,21 +370,22 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = [
-            "order_number", "customer_name", "phone", "email", "address", "area",
+            "order_number", "code", "customer_name", "phone", "email", "address", "area",
             "notes", "branch", "branch_name", "fulfillment_type", "fulfillment_display",
             "payment_method", "payment_display", "payment_status", "subtotal",
             "delivery_fee", "total", "currency", "status", "status_display",
-            "created_at", "items",
+            "eta_minutes", "created_at", "updated_at", "items", "timeline",
         ]
 
     def get_currency(self, obj: Order) -> str:
-        return RestaurantSettings.get_solo().currency
+        return _context_currency(self)
 
 
 class OrderTrackingSerializer(serializers.ModelSerializer):
     """Deliberately excludes name, contacts, address, area, and private notes."""
 
     items = OrderItemSerializer(many=True, read_only=True)
+    timeline = OrderStatusEventSerializer(source="status_events", many=True, read_only=True)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default=None)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     currency = serializers.SerializerMethodField()
@@ -356,10 +393,10 @@ class OrderTrackingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = [
-            "order_number", "branch_name", "fulfillment_type", "payment_method",
+            "order_number", "code", "branch_name", "fulfillment_type", "payment_method",
             "payment_status", "subtotal", "delivery_fee", "total", "currency", "status",
-            "status_display", "created_at", "items",
+            "status_display", "eta_minutes", "created_at", "updated_at", "items", "timeline",
         ]
 
     def get_currency(self, obj: Order) -> str:
-        return RestaurantSettings.get_solo().currency
+        return _context_currency(self)

@@ -1,31 +1,49 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Banknote, Bike, Check, CreditCard, Info, LoaderCircle, LockKeyhole, MapPin, ShoppingBag, Store, UserRound } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Banknote, Bike, Check, CreditCard, LoaderCircle, LockKeyhole, MapPin, ShoppingBag, Store, UserRound } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { OrderSummary } from '../components/OrderSummary';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useBranches, useCreateOrder, useCreatePaymobCheckout, errorMessage } from '../hooks/useApi';
+import { useBranches, useCreateOrder, useCreatePaymobCheckout, useSettings, errorMessage } from '../hooks/useApi';
 import { cx, normalizePhone } from '../lib/utils';
 import type { PaymentMethod } from '../types';
 import styles from './CheckoutPage.module.css';
 
 interface CheckoutFields { customer_name: string; phone: string; email: string; address: string; area: string; branch: string; notes: string; }
 
+// Returning customers should not have to type their details again.
+const PROFILE_KEY = 'elhawy-customer-v1';
+const EMPTY_FIELDS: CheckoutFields = { customer_name: '', phone: '', email: '', address: '', area: '', branch: '', notes: '' };
+const readProfile = (): CheckoutFields => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') as Partial<CheckoutFields>;
+    return { ...EMPTY_FIELDS, ...Object.fromEntries(Object.entries(saved).filter(([key, value]) => key !== 'notes' && typeof value === 'string')) };
+  } catch { return EMPTY_FIELDS; }
+};
+const saveProfile = (fields: CheckoutFields) => {
+  try { const { notes: _notes, ...profile } = fields; localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* storage unavailable */ }
+};
+const newIdempotencyKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2, 12)}`);
+
 export function CheckoutPage() {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const { items, fulfillmentType, setFulfillmentType, totals, isProductsFallback, clearCart } = useCart();
   const { data: branches } = useBranches();
+  const { data: settings } = useSettings();
+  const onlinePayment = settings.online_payment_enabled === true;
   const createOrder = useCreateOrder();
   const createPaymobCheckout = useCreatePaymobCheckout();
-  const [fields, setFields] = useState<CheckoutFields>({ customer_name: '', phone: '', email: '', address: '', area: '', branch: '', notes: '' });
+  const [fields, setFields] = useState<CheckoutFields>(readProfile);
   const [payment, setPayment] = useState<PaymentMethod>('cash');
+  const idempotencyKey = useRef(newIdempotencyKey());
+  useEffect(() => { if (!onlinePayment && payment === 'paymob') setPayment('cash'); }, [onlinePayment, payment]);
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutFields, string>>>({});
   const [formError, setFormError] = useState('');
   const [redirecting, setRedirecting] = useState(false);
-  const hasLocalNotes = items.some((item) => item.note);
+  
 
   const setField = (name: keyof CheckoutFields, value: string) => {
     setFields((current) => ({ ...current, [name]: value }));
@@ -48,13 +66,23 @@ export function CheckoutPage() {
     event.preventDefault();
     const nextErrors = validate();
     setErrors(nextErrors);
+    const firstInvalid = Object.keys(nextErrors)[0];
+    if (firstInvalid) {
+      const id = { customer_name: 'checkout-name', phone: 'checkout-phone', email: 'checkout-email', address: 'checkout-address', area: 'checkout-area', branch: 'checkout-branch', notes: 'checkout-notes' }[firstInvalid as keyof CheckoutFields];
+      const element = document.getElementById(id);
+      element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element?.focus({ preventScroll: true });
+    }
     if (Object.keys(nextErrors).length) { setFormError(language === 'ar' ? 'راجع البيانات المطلوبة قبل تأكيد الطلب.' : 'Please review the required fields.'); return; }
     if (!items.length || !totals.meetsMinimum) { setFormError(t('minOrderError')); return; }
     if (isProductsFallback || items.some((item) => item.product.id < 0)) { setFormError(t('serviceUnavailable')); return; }
     if (items.some((item) => !item.product.is_available)) { setFormError(t('unavailable')); return; }
     setFormError('');
+    // Per-item notes from the cart are folded into the order notes so the kitchen sees them.
+    const itemNotes = items.filter((item) => item.note?.trim()).map((item) => `• ${item.product.name}: ${item.note!.trim()}`);
+    const notes = [fields.notes.trim(), ...itemNotes].filter(Boolean).join('\n').slice(0, 500);
     try {
-      const order = await createOrder.mutateAsync({
+      const order = await createOrder.mutateAsync({ idempotencyKey: idempotencyKey.current, payload: {
         customer_name: fields.customer_name.trim(),
         phone: fields.phone.trim(),
         email: fields.email.trim(),
@@ -63,9 +91,11 @@ export function CheckoutPage() {
         branch: fields.branch ? Number(fields.branch) : null,
         fulfillment_type: fulfillmentType,
         payment_method: payment,
-        notes: fields.notes.trim(),
+        notes,
         items: items.map((item) => ({ product_id: item.product.id, quantity: item.quantity })),
-      });
+      } });
+      saveProfile(fields);
+      idempotencyKey.current = newIdempotencyKey();
       if (payment === 'paymob') {
         clearCart();
         setRedirecting(true);
@@ -108,14 +138,14 @@ export function CheckoutPage() {
             {fulfillmentType === 'delivery' ? <div className="formGrid"><div className="field full"><label htmlFor="checkout-address">{t('address')}</label><input id="checkout-address" value={fields.address} onChange={(event) => setField('address', event.target.value)} autoComplete="street-address" placeholder={language === 'ar' ? 'الشارع، رقم العقار، الدور' : 'Street, building and floor'} aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'checkout-address-error' : undefined} />{errors.address && <span className="fieldError" id="checkout-address-error">{errors.address}</span>}</div><div className="field full"><label htmlFor="checkout-area">{t('area')}</label><input id="checkout-area" value={fields.area} onChange={(event) => setField('area', event.target.value)} autoComplete="address-level2" placeholder={language === 'ar' ? 'مثال: مدينة نصر' : 'e.g. Nasr City'} aria-invalid={Boolean(errors.area)} aria-describedby={errors.area ? 'checkout-area-error' : undefined} />{errors.area && <span className="fieldError" id="checkout-area-error">{errors.area}</span>}</div></div> : <div className="field"><label htmlFor="checkout-branch">{t('branch')}</label><select id="checkout-branch" value={fields.branch} onChange={(event) => setField('branch', event.target.value)} aria-invalid={Boolean(errors.branch)} aria-describedby={errors.branch ? 'checkout-branch-error' : undefined}><option value="">{t('chooseBranch')}</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}</select>{errors.branch && <span className="fieldError" id="checkout-branch-error">{errors.branch}</span>}</div>}
             </section>
 
-            <section className={styles.formSection}><div className={styles.sectionTitle}><span><CreditCard size={20} /></span><div><h2>{t('payment')}</h2><p>{language === 'ar' ? 'اختار الدفع أونلاين بأمان أو عند الاستلام.' : 'Pay securely online or choose payment on arrival.'}</p></div></div><div className={styles.payments} role="radiogroup" aria-label={t('payment')}>
-              <button type="button" role="radio" aria-checked={payment === 'paymob'} className={cx(styles.payment, payment === 'paymob' && styles.selected)} onClick={() => setPayment('paymob')}><CreditCard size={23} /><span><strong>{t('onlinePayment')}</strong><small>{language === 'ar' ? 'كارت أو محفظة إلكترونية عبر Paymob' : 'Card or mobile wallet through Paymob'}</small></span><i>{payment === 'paymob' && <Check size={12} />}</i></button>
+            <section className={styles.formSection}><div className={styles.sectionTitle}><span><CreditCard size={20} /></span><div><h2>{t('payment')}</h2><p>{onlinePayment ? (language === 'ar' ? 'اختار الدفع أونلاين بأمان أو عند الاستلام.' : 'Pay securely online or choose payment on arrival.') : (language === 'ar' ? 'ادفع براحتك عند الاستلام.' : 'Pay when your order arrives.')}</p></div></div><div className={styles.payments} role="radiogroup" aria-label={t('payment')}>
+              {onlinePayment && <button type="button" role="radio" aria-checked={payment === 'paymob'} className={cx(styles.payment, payment === 'paymob' && styles.selected)} onClick={() => setPayment('paymob')}><CreditCard size={23} /><span><strong>{t('onlinePayment')}</strong><small>{language === 'ar' ? 'كارت أو محفظة إلكترونية عبر Paymob' : 'Card or mobile wallet through Paymob'}</small></span><i>{payment === 'paymob' && <Check size={12} />}</i></button>}
               <button type="button" role="radio" aria-checked={payment === 'cash'} className={cx(styles.payment, payment === 'cash' && styles.selected)} onClick={() => setPayment('cash')}><Banknote size={23} /><span><strong>{t('cash')}</strong><small>{language === 'ar' ? 'ادفع نقدًا للمندوب أو الفرع' : 'Pay the driver or branch'}</small></span><i>{payment === 'cash' && <Check size={12} />}</i></button>
               <button type="button" role="radio" aria-checked={payment === 'card_on_delivery'} className={cx(styles.payment, payment === 'card_on_delivery' && styles.selected)} onClick={() => setPayment('card_on_delivery')}><CreditCard size={23} /><span><strong>{t('cardOnDelivery')}</strong><small>{language === 'ar' ? 'ادفع بكارتك عند الاستلام' : 'Use your card on arrival'}</small></span><i>{payment === 'card_on_delivery' && <Check size={12} />}</i></button>
             </div><div className="field" style={{ marginTop: '1.1rem' }}><label htmlFor="checkout-notes">{t('notes')} <small className="textMuted">({language === 'ar' ? 'اختياري' : 'optional'})</small></label><textarea id="checkout-notes" value={fields.notes} onChange={(event) => setField('notes', event.target.value)} placeholder={t('notesPlaceholder')} maxLength={500} /></div></section>
           </div>
 
-          <div className={styles.summaryColumn}><OrderSummary showItems footer={hasLocalNotes ? <div className={styles.localNotes}><Info size={15} />{t('localNoteHint')}</div> : undefined} />{formError && <div className={styles.error} id={formErrorId} role="alert"><AlertCircle size={18} /><span>{formError}</span></div>}<button type="submit" className={`btn btnPrimary btnLg ${styles.submit}`} disabled={submitDisabled} aria-describedby={formError ? formErrorId : undefined}>{createOrder.isPending ? <><LoaderCircle className={styles.spinner} size={19} />{t('processing')}</> : createPaymobCheckout.isPending || redirecting ? <><LoaderCircle className={styles.spinner} size={19} />{t('redirectingPayment')}</> : <><LockKeyhole size={18} />{payment === 'paymob' ? t('payOnline') : t('placeOrder')}<ArrowLeft size={17} /></>}</button><p className={styles.secure}><LockKeyhole size={14} />{language === 'ar' ? 'بياناتك بتستخدم لتأكيد طلبك فقط.' : 'Your details are only used to confirm this order.'}</p><Link to="/cart" className={styles.back}><ArrowLeft size={15} />{t('cart')}</Link></div>
+          <div className={styles.summaryColumn}><OrderSummary showItems />{formError && <div className={styles.error} id={formErrorId} role="alert"><AlertCircle size={18} /><span>{formError}</span></div>}<button type="submit" className={`btn btnPrimary btnLg ${styles.submit}`} disabled={submitDisabled} aria-describedby={formError ? formErrorId : undefined}>{createOrder.isPending ? <><LoaderCircle className={styles.spinner} size={19} />{t('processing')}</> : createPaymobCheckout.isPending || redirecting ? <><LoaderCircle className={styles.spinner} size={19} />{t('redirectingPayment')}</> : <><LockKeyhole size={18} />{payment === 'paymob' ? t('payOnline') : t('placeOrder')}<ArrowLeft size={17} /></>}</button><p className={styles.secure}><LockKeyhole size={14} />{language === 'ar' ? 'بياناتك بتستخدم لتأكيد طلبك فقط.' : 'Your details are only used to confirm this order.'}</p><Link to="/cart" className={styles.back}><ArrowLeft size={15} />{t('cart')}</Link></div>
         </form>
       </div></section>
     </>

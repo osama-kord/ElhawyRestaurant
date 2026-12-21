@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Phone, RefreshCw } from 'lucide-react';
+import { BellRing, Clock3, MessageCircle, Phone, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { errorMessage } from '../../hooks/useApi';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../context/ToastContext';
 import type { ManageOrder, OrderStatus } from '../../types';
+import { formatPrice, whatsappUrl } from '../../lib/utils';
 import styles from './Dashboard.module.css';
 
 const STATUS_TABS: Array<{ value: OrderStatus | ''; label: string }> = [
@@ -49,10 +50,39 @@ const PAGE_SIZE = 20;
 const NEW_ORDER_WINDOW_MS = 2 * 60 * 1000;
 
 const formatTime = (value: string) =>
-  new Intl.DateTimeFormat('ar-EG', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+  new Intl.DateTimeFormat('ar-EG-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
 
-const formatMoney = (value: number | string, currency: string) =>
-  `${Number(value).toFixed(2)} ${currency}`;
+const formatMoney = (value: number | string, currency: string) => formatPrice(value, currency);
+
+// Pickup orders never go "on the way": the kitchen hands them over at the branch.
+const transitionsFor = (order: ManageOrder): OrderStatus[] =>
+  order.fulfillment_type === 'pickup' && order.status === 'preparing'
+    ? ['completed', 'cancelled']
+    : NEXT_TRANSITIONS[order.status];
+
+const actionLabel = (order: ManageOrder, next: OrderStatus) =>
+  next === 'completed' && order.fulfillment_type === 'pickup' ? 'تم التسليم للعميل' : ACTION_LABELS[next];
+
+const minutesSince = (value: string) => Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
+
+/** Short two-tone chime for new orders, generated so no audio file is needed. */
+const playChime = () => {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const context = new AudioCtx();
+    [880, 1320].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, context.currentTime + index * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.25, context.currentTime + index * 0.18 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + index * 0.18 + 0.3);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(context.currentTime + index * 0.18);
+      oscillator.stop(context.currentTime + index * 0.18 + 0.32);
+    });
+  } catch { /* audio not available */ }
+};
 
 const isNewPending = (order: ManageOrder) =>
   order.status === 'pending' && Date.now() - new Date(order.created_at).getTime() < NEW_ORDER_WINDOW_MS;
@@ -65,12 +95,14 @@ interface OrderCardProps {
 
 function OrderCard({ order, onTransition, busy }: OrderCardProps) {
   const unpaidOnline = order.payment_method === 'paymob' && order.payment_status !== 'paid';
-  const transitions = NEXT_TRANSITIONS[order.status];
+  const transitions = transitionsFor(order);
+  const waiting = ['pending', 'confirmed', 'preparing', 'on_the_way'].includes(order.status) ? minutesSince(order.created_at) : null;
 
   return (
     <article className={`${styles.orderCard} ${isNewPending(order) ? styles.orderNew : ''}`}>
       <div className={styles.orderHead}>
-        <span className={styles.orderNumber}>#{order.order_number.slice(0, 8)}</span>
+        <span className={styles.orderNumber} title={order.order_number}>#{order.code || order.order_number.slice(0, 8)}</span>
+        {waiting !== null && <span className={`${styles.waitTag} ${waiting >= Math.max(order.eta_minutes || 30, 10) ? styles.waitLate : ''}`}><Clock3 size={12} /> {waiting} د</span>}
         {isNewPending(order) && <span className={styles.newTag}>جديد</span>}
         <span className={`${styles.badge} ${BADGE_STYLES[order.status]}`}>{order.status_display}</span>
       </div>
@@ -78,6 +110,7 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
         <h3 className={styles.customerName}>{order.customer_name}</h3>
         <div className={styles.metaRow}>
           <a href={`tel:${order.phone}`}><Phone size={13} /> {order.phone}</a>
+          <a href={whatsappUrl(order.phone, `أهلًا ${order.customer_name}، بخصوص طلبك رقم #${order.code} من مطعم الحاوي`)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> واتساب</a>
           <span>{order.fulfillment_display}</span>
           {order.branch_name && <span>{order.branch_name}</span>}
           <span className={styles.orderTime}>{formatTime(order.created_at)}</span>
@@ -100,7 +133,7 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
         </span>
         <span className={styles.totalValue}>{formatMoney(order.total, order.currency)}</span>
       </div>
-      {order.notes && <p className={styles.metaRow}>ملاحظات: {order.notes}</p>}
+      {order.notes && <p className={styles.notesBox}>{order.notes}</p>}
       {unpaidOnline && <p className={styles.paymobNote}>طلب أونلاين غير مدفوع — الإلغاء فقط متاح حتى إتمام الدفع.</p>}
       {transitions.length > 0 && (
         <div className={styles.actions}>
@@ -110,9 +143,12 @@ function OrderCard({ order, onTransition, busy }: OrderCardProps) {
               type="button"
               className={next === 'cancelled' ? styles.cancelBtn : styles.actionBtn}
               disabled={busy || (unpaidOnline && next !== 'cancelled')}
-              onClick={() => onTransition(order, next)}
+              onClick={() => {
+                if (next === 'cancelled' && !window.confirm(`إلغاء الطلب #${order.code}؟ سيتم إبلاغ العميل.`)) return;
+                onTransition(order, next);
+              }}
             >
-              {ACTION_LABELS[next]}
+              {actionLabel(order, next)}
             </button>
           ))}
         </div>
@@ -151,6 +187,24 @@ export function DashboardOrdersPage() {
     onError: (error) => toast(errorMessage(error), 'error'),
   });
 
+  // Alert staff when a pending order shows up that was not on screen before.
+  const seen = useRef<Set<string> | null>(null);
+  const [newCount, setNewCount] = useState(0);
+  useEffect(() => {
+    const results = query.data?.results;
+    if (!results) return;
+    const pending = results.filter((order) => order.status === 'pending').map((order) => order.order_number);
+    if (seen.current === null) { seen.current = new Set(pending); return; }
+    const fresh = pending.filter((number) => !seen.current!.has(number));
+    pending.forEach((number) => seen.current!.add(number));
+    if (fresh.length) { playChime(); setNewCount((value) => value + fresh.length); }
+  }, [query.data]);
+  useEffect(() => {
+    const base = 'لوحة تحكم الحاوي';
+    document.title = newCount ? `(${newCount}) طلب جديد — ${base}` : base;
+    return () => { document.title = base; };
+  }, [newCount]);
+
   const count = query.data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
@@ -170,6 +224,11 @@ export function DashboardOrdersPage() {
           <RefreshCw size={14} /> تحديث
         </button>
       </div>
+      {newCount > 0 && (
+        <button type="button" className={styles.newOrdersBanner} onClick={() => { setNewCount(0); setStatus('pending'); setPage(1); }}>
+          <BellRing size={18} /> {newCount === 1 ? 'وصل طلب جديد' : `وصل ${newCount} طلبات جديدة`} — اضغط للعرض
+        </button>
+      )}
       <div className={styles.toolbar}>
         <div className={styles.tabs} role="tablist" aria-label="تصفية حسب الحالة">
           {STATUS_TABS.map((tab) => (
@@ -187,7 +246,7 @@ export function DashboardOrdersPage() {
         </div>
         <input
           className={styles.searchInput}
-          placeholder="ابحث برقم الطلب أو اسم العميل أو الهاتف…"
+          placeholder="ابحث بكود الطلب (#123456) أو الاسم أو الهاتف…"
           value={search}
           onChange={(event) => { setSearch(event.target.value); setPage(1); }}
           aria-label="بحث في الطلبات"

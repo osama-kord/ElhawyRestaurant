@@ -18,6 +18,8 @@ export interface Settings {
   delivery_fee: number | string;
   minimum_order: number | string;
   currency: string;
+  online_payment_enabled?: boolean;
+  delivery_minutes?: number;
 }
 
 export interface Category {
@@ -106,8 +108,18 @@ export interface PaymentCheckoutResponse {
   checkout_url: string;
 }
 
+export interface OrderTimelineEvent {
+  status: OrderStatus;
+  status_display: string;
+  created_at: string;
+}
+
 export interface OrderResponse {
   order_number: string;
+  code?: string;
+  eta_minutes?: number;
+  timeline?: OrderTimelineEvent[];
+  status_display?: string;
   status: string;
   payment_method?: PaymentMethod;
   payment_status?: PaymentStatus;
@@ -134,6 +146,9 @@ export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'on_the_way' |
 
 export interface ManageOrder {
   order_number: string;
+  code: string;
+  eta_minutes: number;
+  timeline: OrderTimelineEvent[];
   customer_name: string;
   phone: string;
   email: string;

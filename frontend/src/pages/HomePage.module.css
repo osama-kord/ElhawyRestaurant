@@ -189,3 +189,13 @@
   .categoryCard { height: 14rem; }
   .trustInner p { max-width: 6rem; }
 }
+
+/* Phones: headline + CTA should fit on the first screen. */
+@media (max-width: 700px) {
+  .heroInner { gap: 2rem; padding-block: 2.25rem 2.75rem; }
+  .hero h1 { max-width: 12ch; font-size: clamp(2.5rem, 11.5vw, 3.4rem); line-height: 1.12; }
+  .heroEyebrow { margin-bottom: .9rem; }
+  .heroContent > p { margin-top: 1rem; line-height: 1.85; }
+  .heroActions { margin-top: 1.4rem; }
+  .heroVisual { min-height: 22rem; }
+}

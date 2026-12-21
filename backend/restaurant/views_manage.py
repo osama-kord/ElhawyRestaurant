@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Q, Sum, TextField
-from django.db.models.functions import Cast, TruncDate
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.authentication import SessionAuthentication
@@ -13,6 +14,8 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 
 from .models import Branch, Order, OrderItem, Product, RestaurantSettings
 from .serializers import OrderDetailSerializer
@@ -44,15 +47,17 @@ class ManageAuthMixin:
     throttle_scope = "manage"
 
 
+@extend_schema(parameters=[
+    OpenApiParameter("status", str),
+    OpenApiParameter("search", str, description="Order code, full order number, name or phone"),
+])
 class ManageOrderListView(ManageAuthMixin, generics.ListAPIView):
     serializer_class = OrderDetailSerializer
     pagination_class = ManagePagination
 
     def get_queryset(self):
-        queryset = (
-            Order.objects.select_related("branch")
-            .prefetch_related("items")
-            .annotate(order_number_text=Cast("order_number", output_field=TextField()))
+        queryset = Order.objects.select_related("branch").prefetch_related(
+            "items", "status_events"
         )
         params = self.request.query_params
         status_filter = params.get("status", "").strip()
@@ -60,8 +65,13 @@ class ManageOrderListView(ManageAuthMixin, generics.ListAPIView):
             queryset = queryset.filter(status=status_filter)
         search = params.get("search", "").strip()
         if search:
+            try:
+                # A full order link/UUID: exact match works on every database backend.
+                return queryset.filter(order_number=uuid.UUID(search))
+            except ValueError:
+                pass
             queryset = queryset.filter(
-                Q(order_number_text__icontains=search)
+                Q(code__icontains=search.lstrip("#"))
                 | Q(customer_name__icontains=search)
                 | Q(phone__icontains=search)
             )
@@ -70,12 +80,15 @@ class ManageOrderListView(ManageAuthMixin, generics.ListAPIView):
 
 class ManageOrderDetailView(ManageAuthMixin, generics.RetrieveAPIView):
     serializer_class = OrderDetailSerializer
-    queryset = Order.objects.select_related("branch").prefetch_related("items")
+    queryset = Order.objects.select_related("branch").prefetch_related(
+        "items", "status_events"
+    )
     lookup_field = "order_number"
     lookup_url_kwarg = "order_number"
 
 
 class ManageOrderStatusView(ManageAuthMixin, APIView):
+    @extend_schema(request=OrderStatusUpdateSerializer, responses={200: OrderDetailSerializer})
     def post(self, request, order_number):
         order = generics.get_object_or_404(Order, order_number=order_number)
         serializer = OrderStatusUpdateSerializer(data=request.data)
@@ -87,7 +100,11 @@ class ManageOrderStatusView(ManageAuthMixin, APIView):
                 {"detail": "لا يمكن نقل الطلب إلى هذه الحالة الآن."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        order.refresh_from_db()
+        order = (
+            Order.objects.select_related("branch")
+            .prefetch_related("items", "status_events")
+            .get(pk=order.pk)
+        )
         return Response(OrderDetailSerializer(order).data)
 
 
@@ -103,9 +120,13 @@ class ManageProductUpdateView(ManageAuthMixin, generics.UpdateAPIView):
 
 
 class ManageSettingsView(ManageAuthMixin, APIView):
+    serializer_class = ManageSettingsSerializer
+
+    @extend_schema(responses={200: ManageSettingsSerializer})
     def get(self, request):
         return Response(ManageSettingsSerializer(RestaurantSettings.get_solo()).data)
 
+    @extend_schema(request=ManageSettingsSerializer, responses={200: ManageSettingsSerializer})
     def patch(self, request):
         instance = RestaurantSettings.get_solo()
         serializer = ManageSettingsSerializer(instance, data=request.data, partial=True)
@@ -132,6 +153,7 @@ def _money(value) -> str:
 class ManageStatsView(ManageAuthMixin, APIView):
     """Owner sales overview. Revenue counts every order except cancelled ones."""
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         today = timezone.localdate()
         week_start = today - timedelta(days=6)
