@@ -22,7 +22,7 @@ class AuthEndpointTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.staff = User.objects.create_user(
-            username="owner", password="strong-pass-123", is_staff=True
+            username="owner", password="strong-pass-123", is_staff=True, is_superuser=True
         )
         self.customer = User.objects.create_user(
             username="customer", password="strong-pass-123", is_staff=False
@@ -85,7 +85,7 @@ class ManageEndpointTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.staff = User.objects.create_user(
-            username="owner", password="strong-pass-123", is_staff=True
+            username="owner", password="strong-pass-123", is_staff=True, is_superuser=True
         )
         self.customer = User.objects.create_user(
             username="customer", password="strong-pass-123", is_staff=False
@@ -242,16 +242,14 @@ class ManageEndpointTests(APITestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.price, Decimal("200.00"))
 
-    def test_product_patch_cannot_change_slug_or_category(self):
+    def test_product_patch_rejects_unknown_category_and_keeps_slug_url_safe(self):
         self.client.force_authenticate(user=self.staff)
-        response = self.client.patch(
-            f"/api/manage/products/{self.product.pk}/",
-            {"slug": "hacked", "category": 999},
-            format="json",
-        )
+        response = self.client.patch(f"/api/manage/products/{self.product.pk}/", {"category": 999}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.client.patch(f"/api/manage/products/{self.product.pk}/", {"slug": "Kebab <b>Special</b>"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.product.refresh_from_db()
-        self.assertEqual(self.product.slug, "kebab-mashwi")
+        self.assertEqual(self.product.slug, "kebab-bspecialb")
         self.assertEqual(self.product.category_id, self.category.pk)
 
     def test_manage_settings_get_and_patch(self):
@@ -312,7 +310,7 @@ class ManageStatsTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.staff = User.objects.create_user(
-            username="owner", password="strong-pass-123", is_staff=True
+            username="owner", password="strong-pass-123", is_staff=True, is_superuser=True
         )
         RestaurantSettings.objects.create(
             opens_at=time(0, 0), closes_at=time(0, 0),  # open 24h: tests run at any hour

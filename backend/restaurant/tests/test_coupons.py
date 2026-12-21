@@ -142,7 +142,7 @@ class CouponTests(OrderingRulesBase):
 
     # --- staff ----------------------------------------------------------------------------
     def test_staff_manage_coupons_with_usage_stats(self):
-        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True, is_superuser=True)
         self.client.force_authenticate(user=staff)
         created = self.client.post("/api/manage/coupons/", {
             "code": "ramadan-25", "kind": "percent", "value": "25", "max_discount": "50",

@@ -247,7 +247,7 @@ class DeliveryZoneTests(OrderingRulesBase):
         self.assertIsNone(response.data["delivery_zone"])
 
     def test_staff_manage_zones_and_soft_delete_used_zone(self):
-        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True, is_superuser=True)
         self.client.force_authenticate(user=staff)
         created = self.client.post(
             "/api/manage/delivery-zones/", {"name": "مصر الجديدة", "fee": "30.00"}, format="json"
@@ -274,7 +274,7 @@ class DeliveryZoneTests(OrderingRulesBase):
             self.client.post(
                 "/api/orders/", self.payload(self.items, delivery_zone=self.near.pk), format="json"
             )
-        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True, is_superuser=True)
         self.client.force_authenticate(user=staff)
         self.client.get("/api/manage/orders/")  # warm caches (settings, session)
         # count, page, items, timeline, settings (+ savepoint pair); constant in the page size
@@ -316,7 +316,7 @@ class ClosedRestaurantTests(OrderingRulesBase):
         self.assertTrue(settings_data["status"]["next_open_at"].startswith("2026-12-21T12:00"))
 
     def test_staff_can_pause_and_edit_hours(self):
-        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True, is_superuser=True)
         self.client.force_authenticate(user=staff)
         response = self.client.patch("/api/manage/settings/", {
             "is_accepting_orders": False, "opens_at": "13:00", "closes_at": "03:00",

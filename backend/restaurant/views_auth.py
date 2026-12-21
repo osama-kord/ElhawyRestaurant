@@ -13,10 +13,14 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 
+from .permissions import role_of
+
 UserSchema = inline_serializer("StaffUser", {
     "username": serializers.CharField(),
     "is_staff": serializers.BooleanField(),
     "is_superuser": serializers.BooleanField(),
+    "name": serializers.CharField(),
+    "role": serializers.ChoiceField(choices=["manager", "cashier"]),
 })
 LoginSchema = inline_serializer("LoginRequest", {
     "username": serializers.CharField(),
@@ -38,8 +42,10 @@ class SessionThrottle(ScopedRateThrottle):
 def user_payload(user) -> dict:
     return {
         "username": user.username,
+        "name": user.get_full_name() or user.username,
         "is_staff": user.is_staff,
         "is_superuser": user.is_superuser,
+        "role": role_of(user),
     }
 
 

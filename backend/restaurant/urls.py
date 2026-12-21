@@ -25,13 +25,20 @@ from .views_manage import (
     ManageOrderDetailView,
     ManageOrderListView,
     ManageOrderStatusView,
-    ManageProductListView,
-    ManageProductUpdateView,
     ManageSettingsView,
     ManageStatsView,
 )
 
 from .views_push import ManagePushView, OrderPushView, PushKeyView
+from .views_menu import (
+    ManageCategoryDetailView,
+    ManageCategoryImageView,
+    ManageCategoryListView,
+    ManageProductDetailView,
+    ManageProductImageView,
+    ManageProductListView,
+)
+from .views_staff import ManageStaffDetailView, ManageStaffListView
 
 urlpatterns = [
     path("health/", health_view, name="health"),
@@ -48,6 +55,8 @@ urlpatterns = [
     path("push/key/", PushKeyView.as_view(), name="push-key"),
     path("orders/<uuid:order_number>/push/", OrderPushView.as_view(), name="order-push"),
     path("manage/push/", ManagePushView.as_view(), name="manage-push"),
+    path("manage/staff/", ManageStaffListView.as_view(), name="manage-staff"),
+    path("manage/staff/<int:pk>/", ManageStaffDetailView.as_view(), name="manage-staff-detail"),
     path(
         "orders/<uuid:order_number>/track/",
         OrderTrackingView.as_view(),
@@ -79,11 +88,11 @@ urlpatterns = [
         name="manage-order-status",
     ),
     path("manage/products/", ManageProductListView.as_view(), name="manage-products"),
-    path(
-        "manage/products/<int:pk>/",
-        ManageProductUpdateView.as_view(),
-        name="manage-product-update",
-    ),
+    path("manage/products/<int:pk>/", ManageProductDetailView.as_view(), name="manage-product-update"),
+    path("manage/products/<int:pk>/image/", ManageProductImageView.as_view(), name="manage-product-image"),
+    path("manage/categories/", ManageCategoryListView.as_view(), name="manage-categories"),
+    path("manage/categories/<int:pk>/", ManageCategoryDetailView.as_view(), name="manage-category-detail"),
+    path("manage/categories/<int:pk>/image/", ManageCategoryImageView.as_view(), name="manage-category-image"),
     path("manage/settings/", ManageSettingsView.as_view(), name="manage-settings"),
     path("manage/stats/", ManageStatsView.as_view(), name="manage-stats"),
     path("manage/delivery-zones/", ManageDeliveryZoneListView.as_view(), name="manage-zones"),

@@ -10,7 +10,6 @@ from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -24,11 +23,10 @@ from .serializers_manage import (
     ManageBranchUpdateSerializer,
     ManageCouponSerializer,
     ManageDeliveryZoneSerializer,
-    ManageProductSerializer,
-    ManageProductUpdateSerializer,
     ManageSettingsSerializer,
     OrderStatusUpdateSerializer,
 )
+from .permissions import IsManager, IsStaffMember, is_manager
 from .services.orders import transition_order_status
 
 
@@ -43,10 +41,31 @@ class ManagePagination(PageNumberPagination):
 
 
 class ManageAuthMixin:
+    """Any active staff member (manager or cashier)."""
+
     authentication_classes = [SessionAuthentication]
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsStaffMember]
     throttle_classes = [ManageThrottle]
     throttle_scope = "manage"
+
+
+class ManagerAuthMixin(ManageAuthMixin):
+    """Managers only: money, menu structure, settings and staff."""
+
+    permission_classes = [IsManager]
+
+
+# What a cashier may change without a manager.
+CASHIER_PRODUCT_FIELDS = {"is_available"}
+CASHIER_SETTINGS_FIELDS = {"is_accepting_orders", "pause_message"}
+
+
+def _cashier_blocked(request, allowed: set[str]) -> Response | None:
+    if is_manager(request.user):
+        return None
+    if set(request.data.keys()) - allowed:
+        return Response({"detail": IsManager.message}, status=status.HTTP_403_FORBIDDEN)
+    return None
 
 
 @extend_schema(parameters=[
@@ -110,17 +129,6 @@ class ManageOrderStatusView(ManageAuthMixin, APIView):
         return Response(OrderDetailSerializer(order).data)
 
 
-class ManageProductListView(ManageAuthMixin, generics.ListAPIView):
-    serializer_class = ManageProductSerializer
-    pagination_class = None
-    queryset = Product.objects.select_related("category").order_by("order", "name")
-
-
-class ManageProductUpdateView(ManageAuthMixin, generics.UpdateAPIView):
-    serializer_class = ManageProductUpdateSerializer
-    queryset = Product.objects.all()
-
-
 class ManageSettingsView(ManageAuthMixin, APIView):
     serializer_class = ManageSettingsSerializer
 
@@ -130,6 +138,8 @@ class ManageSettingsView(ManageAuthMixin, APIView):
 
     @extend_schema(request=ManageSettingsSerializer, responses={200: ManageSettingsSerializer})
     def patch(self, request):
+        if (blocked := _cashier_blocked(request, CASHIER_SETTINGS_FIELDS)) is not None:
+            return blocked
         instance = RestaurantSettings.get_solo()
         serializer = ManageSettingsSerializer(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -137,13 +147,13 @@ class ManageSettingsView(ManageAuthMixin, APIView):
         return Response(serializer.data)
 
 
-class ManageDeliveryZoneListView(ManageAuthMixin, generics.ListCreateAPIView):
+class ManageDeliveryZoneListView(ManagerAuthMixin, generics.ListCreateAPIView):
     serializer_class = ManageDeliveryZoneSerializer
     pagination_class = None
     queryset = DeliveryZone.objects.order_by("order", "name")
 
 
-class ManageDeliveryZoneDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+class ManageDeliveryZoneDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
     """Zones already used by orders are deactivated instead of deleted, to keep history."""
 
     serializer_class = ManageDeliveryZoneSerializer
@@ -165,7 +175,7 @@ def _coupon_queryset():
     ).order_by("-created_at")
 
 
-class ManageCouponListView(ManageAuthMixin, generics.ListCreateAPIView):
+class ManageCouponListView(ManagerAuthMixin, generics.ListCreateAPIView):
     serializer_class = ManageCouponSerializer
     pagination_class = None
 
@@ -173,7 +183,7 @@ class ManageCouponListView(ManageAuthMixin, generics.ListCreateAPIView):
         return _coupon_queryset()
 
 
-class ManageCouponDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPIView):
+class ManageCouponDetailView(ManagerAuthMixin, generics.RetrieveUpdateDestroyAPIView):
     """Codes already used by orders are deactivated instead of deleted, to keep history."""
 
     serializer_class = ManageCouponSerializer
@@ -189,13 +199,13 @@ class ManageCouponDetailView(ManageAuthMixin, generics.RetrieveUpdateDestroyAPIV
             instance.delete()
 
 
-class ManageBranchListView(ManageAuthMixin, generics.ListAPIView):
+class ManageBranchListView(ManagerAuthMixin, generics.ListAPIView):
     serializer_class = ManageBranchSerializer
     pagination_class = None
     queryset = Branch.objects.order_by("order", "name")
 
 
-class ManageBranchUpdateView(ManageAuthMixin, generics.UpdateAPIView):
+class ManageBranchUpdateView(ManagerAuthMixin, generics.UpdateAPIView):
     serializer_class = ManageBranchUpdateSerializer
     queryset = Branch.objects.all()
 
@@ -204,7 +214,7 @@ def _money(value) -> str:
     return str(Decimal(value or 0).quantize(Decimal("0.01")))
 
 
-class ManageStatsView(ManageAuthMixin, APIView):
+class ManageStatsView(ManagerAuthMixin, APIView):
     """Owner sales overview. Revenue counts every order except cancelled ones."""
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
