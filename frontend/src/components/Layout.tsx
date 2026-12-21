@@ -20,7 +20,7 @@ function Breadcrumb() {
   };
   const current = pathname.startsWith('/order-success/') ? t('successBreadcrumb') : names[pathname] || t('notFoundTitle');
   return (
-    <nav className={`container ${styles.breadcrumb}`} aria-label={t('home')}>
+    <nav className={`container ${styles.breadcrumb}`} aria-label={t('breadcrumbs')}>
       <Link to="/"><Home size={14} />{t('home')}</Link>
       <ChevronLeft size={14} />
       <span aria-current="page">{current}</span>
@@ -64,7 +64,7 @@ export function Layout() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'auto' }); }, [pathname]);
   return (
     <>
-      <a href="#main-content" className="skipLink">{t('home')}</a>
+      <a href="#main-content" className="skipLink">{t('skipToContent')}</a>
       <Header />
       <Breadcrumb />
       <main id="main-content"><Outlet /></main>

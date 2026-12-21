@@ -50,7 +50,7 @@ export const handleImageError = (event: React.SyntheticEvent<HTMLImageElement>) 
   const image = event.currentTarget;
   if (image.src !== PLACEHOLDER_IMAGE) {
     image.src = PLACEHOLDER_IMAGE;
-    image.classList.add('image-fallback');
+    image.classList.add('imageFallback');
   }
 };
 

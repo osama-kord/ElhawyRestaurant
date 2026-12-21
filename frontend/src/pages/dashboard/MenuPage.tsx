@@ -107,6 +107,8 @@ export function DashboardMenuPage() {
         <p className={styles.loading} role="status">جارٍ تحميل الأصناف…</p>
       ) : query.isError ? (
         <p className={styles.errorBox} role="alert">{errorMessage(query.error)}</p>
+      ) : query.data && query.data.length === 0 ? (
+        <p className={styles.loading} role="status">مفيش أصناف لعرضها حاليًا.</p>
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.table}>

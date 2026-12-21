@@ -3,6 +3,8 @@ import type { Language } from '../types';
 
 const ar = {
   home: 'الرئيسية',
+  skipToContent: 'تخطَّ إلى المحتوى الرئيسي',
+  breadcrumbs: 'مسار التنقل',
   menu: 'المنيو',
   offers: 'العروض',
   branches: 'فروعنا',
@@ -205,7 +207,7 @@ const ar = {
 type TranslationKey = keyof typeof ar;
 
 const en: Record<TranslationKey, string> = {
-  home: 'Home', menu: 'Menu', offers: 'Offers', branches: 'Branches', about: 'Our story', contact: 'Contact', cart: 'Cart', checkout: 'Checkout', order: 'Your order',
+  home: 'Home', skipToContent: 'Skip to main content', breadcrumbs: 'Breadcrumb', menu: 'Menu', offers: 'Offers', branches: 'Branches', about: 'Our story', contact: 'Contact', cart: 'Cart', checkout: 'Checkout', order: 'Your order',
   search: 'Find your favourite dish...', searchPlaceholder: 'Search by dish or ingredient...', searchTitle: 'What are you craving?', orderNow: 'Order now', exploreMenu: 'Explore menu', viewMenu: 'View menu', viewCart: 'View cart', addToCart: 'Add to cart', addedToCart: 'Added to your cart', unavailable: 'Currently unavailable', outOfStock: 'Sold out', details: 'Details', quantity: 'Quantity', close: 'Close',
   all: 'All', featured: 'Elhawy picks', popular: 'Best sellers', new: 'New', delivery: 'Delivery', pickup: 'Pickup', subtotal: 'Subtotal', deliveryFee: 'Delivery fee', total: 'Total', minimumOrder: 'Minimum order', free: 'Free', clearCart: 'Clear cart', remove: 'Remove', emptyCart: 'Your cart is waiting', emptyCartText: 'Pick something hot from our grill and we will handle the rest.', continueShopping: 'Browse menu',
   name: 'Full name', phone: 'Mobile number', email: 'Email', address: 'Full address', area: 'Area', branch: 'Branch', chooseBranch: 'Choose a branch', notes: 'Order notes', notesPlaceholder: 'Any special preparation instructions?', payment: 'Payment method', cash: 'Cash on delivery', cardOnDelivery: 'Card on delivery', onlinePayment: 'Pay online', payOnline: 'Pay online', redirectingPayment: 'Taking you to the secure payment page...', paymentStatus: 'Payment status', paymentPending: 'Awaiting payment', paymentPaid: 'Paid', paymentFailed: 'Payment failed', paymentRefunded: 'Refunded', paymentPendingTitle: 'Your order is saved, but payment is not complete', paymentPendingText: 'Complete secure payment so we can confirm your order and start preparing it.', paymentFailedTitle: 'Payment was not completed', paymentFailedText: 'Your order is saved. You can retry payment without placing it again.', retryPayment: 'Retry payment', paymentError: 'Payment could not be started. Please try again.', placeOrder: 'Place order', processing: 'Sending your order...', required: 'This field is required', invalidPhone: 'Enter a valid mobile number', invalidEmail: 'Enter a valid email address', deliveryAddressRequired: 'Enter your delivery address and area', branchRequired: 'Choose a pickup branch', minOrderError: 'Add more items to reach the minimum', orderSuccess: 'Order received!', orderSuccessText: 'We received your order and will start preparing it after confirmation. Return here to check its status.', orderNumber: 'Order number', status: 'Status', trackOrder: 'Track order', backHome: 'Back home',
