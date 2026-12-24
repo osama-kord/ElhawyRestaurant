@@ -9,18 +9,19 @@ import { Switch } from './Switch';
 import styles from './MenuEditor.module.css';
 
 type Rule = 'one' | 'optional-one' | 'many';
-interface OptionDraft { key: string; id?: number; name: string; price_delta: string; is_available: boolean }
-interface GroupDraft { key: string; id?: number; name: string; rule: Rule; min: string; max: string; options: OptionDraft[] }
+interface OptionDraft { key: string; id?: number; name: string; name_en: string; price_delta: string; is_available: boolean }
+interface GroupDraft { key: string; id?: number; name: string; name_en: string; rule: Rule; min: string; max: string; options: OptionDraft[] }
 interface Draft {
-  category: string; name: string; slug: string; description: string; long_description: string;
-  price: string; old_price: string; preparation_minutes: string; calories: string; tags: string;
+  category: string; name: string; name_en: string; slug: string; description: string; description_en: string;
+  long_description: string; long_description_en: string;
+  price: string; old_price: string; preparation_minutes: string; calories: string; tags: string; tags_en: string;
   is_active: boolean; is_available: boolean; is_featured: boolean; is_popular: boolean;
   groups: GroupDraft[];
 }
 
 let keySeed = 0;
 const newKey = () => `k${(keySeed += 1)}`;
-const blankOption = (): OptionDraft => ({ key: newKey(), name: '', price_delta: '0', is_available: true });
+const blankOption = (): OptionDraft => ({ key: newKey(), name: '', name_en: '', price_delta: '0', is_available: true });
 
 export const RULE_LABELS: Record<Rule, string> = {
   one: 'لازم يختار واحد (زي الحجم)',
@@ -33,22 +34,26 @@ const ruleOf = (min: number, max: number): Rule => (min === 1 && max === 1 ? 'on
 const toDraft = (product: ManageProduct | null, fallbackCategory?: number): Draft => ({
   category: String(product?.category ?? fallbackCategory ?? ''),
   name: product?.name ?? '',
+  name_en: product?.name_en ?? '',
   slug: product?.slug ?? '',
   description: product?.description ?? '',
+  description_en: product?.description_en ?? '',
   long_description: product?.long_description ?? '',
+  long_description_en: product?.long_description_en ?? '',
   price: product ? String(Number(product.price)) : '',
   old_price: product?.old_price != null ? String(Number(product.old_price)) : '',
   preparation_minutes: String(product?.preparation_minutes ?? 20),
   calories: product?.calories != null ? String(product.calories) : '',
   tags: (product?.tags ?? []).join('، '),
+  tags_en: (product?.tags_en ?? []).join(', '),
   is_active: product?.is_active ?? true,
   is_available: product?.is_available ?? true,
   is_featured: product?.is_featured ?? false,
   is_popular: product?.is_popular ?? false,
   groups: (product?.option_groups ?? []).map((group) => ({
-    key: newKey(), id: group.id, name: group.name, rule: ruleOf(group.min_select, group.max_select),
+    key: newKey(), id: group.id, name: group.name, name_en: group.name_en ?? '', rule: ruleOf(group.min_select, group.max_select),
     min: String(group.min_select), max: String(group.max_select),
-    options: group.options.map((option) => ({ key: newKey(), id: option.id, name: option.name, price_delta: String(Number(option.price_delta)), is_available: option.is_available })),
+    options: group.options.map((option) => ({ key: newKey(), id: option.id, name: option.name, name_en: option.name_en ?? '', price_delta: String(Number(option.price_delta)), is_available: option.is_available })),
   })),
 });
 
@@ -56,25 +61,29 @@ const toDraft = (product: ManageProduct | null, fallbackCategory?: number): Draf
 export const draftToInput = (draft: Draft): ManageProductInput => ({
   category: Number(draft.category),
   name: draft.name.trim(),
+  name_en: draft.name_en.trim(),
   slug: draft.slug.trim(),
   description: draft.description.trim(),
+  description_en: draft.description_en.trim(),
   long_description: draft.long_description.trim(),
+  long_description_en: draft.long_description_en.trim(),
   price: draft.price,
   old_price: draft.old_price.trim() ? draft.old_price : null,
   preparation_minutes: Math.max(0, Math.round(Number(draft.preparation_minutes) || 0)),
   calories: draft.calories.trim() ? Math.round(Number(draft.calories)) : null,
   tags: draft.tags.split(/[،,]/).map((tag) => tag.trim()).filter(Boolean),
+  tags_en: draft.tags_en.split(/[،,]/).map((tag) => tag.trim()).filter(Boolean),
   is_active: draft.is_active,
   is_available: draft.is_available,
   is_featured: draft.is_featured,
   is_popular: draft.is_popular,
   option_groups: draft.groups.map((group): MenuOptionGroupInput => {
     const options = group.options.filter((option) => option.name.trim()).map((option) => ({
-      ...(option.id ? { id: option.id } : {}), name: option.name.trim(), price_delta: option.price_delta || '0', is_available: option.is_available,
+      ...(option.id ? { id: option.id } : {}), name: option.name.trim(), name_en: option.name_en.trim(), price_delta: option.price_delta || '0', is_available: option.is_available,
     }));
     const [min, max] = group.rule === 'one' ? [1, 1] : group.rule === 'optional-one' ? [0, 1]
       : [Math.max(0, Number(group.min) || 0), Math.max(1, Number(group.max) || options.length || 1)];
-    return { ...(group.id ? { id: group.id } : {}), name: group.name.trim(), min_select: min, max_select: max, options };
+    return { ...(group.id ? { id: group.id } : {}), name: group.name.trim(), name_en: group.name_en.trim(), min_select: min, max_select: max, options };
   }),
 });
 
@@ -230,6 +239,11 @@ export function ProductEditor({ product, categories, defaultCategory, onClose }:
               {err('name')}
             </label>
             <label className={styles.field}>
+              <span>الاسم بالإنجليزي</span>
+              <input className={styles.input} dir="ltr" value={draft.name_en} onChange={(e) => set('name_en', e.target.value)} maxLength={120} placeholder="Elhawy Kebab" />
+              {err('name_en')}
+            </label>
+            <label className={styles.field}>
               <span>القسم *</span>
               <select className={styles.input} value={draft.category} onChange={(e) => set('category', e.target.value)} required>
                 {!draft.category && <option value="">اختار…</option>}
@@ -253,8 +267,17 @@ export function ProductEditor({ product, categories, defaultCategory, onClose }:
               {err('description')}
             </label>
             <label className={`${styles.field} ${styles.wide}`}>
+              <span>الوصف القصير بالإنجليزي</span>
+              <input className={styles.input} dir="ltr" value={draft.description_en} onChange={(e) => set('description_en', e.target.value)} maxLength={255} placeholder="Charcoal-grilled lamb kebab with bread and salad" />
+              {err('description_en')}
+            </label>
+            <label className={`${styles.field} ${styles.wide}`}>
               <span>تفاصيل أكتر (بتظهر لما العميل يفتح الصنف)</span>
               <textarea className={styles.input} rows={3} value={draft.long_description} onChange={(e) => set('long_description', e.target.value)} />
+            </label>
+            <label className={`${styles.field} ${styles.wide}`}>
+              <span>التفاصيل بالإنجليزي</span>
+              <textarea className={styles.input} dir="ltr" rows={3} value={draft.long_description_en} onChange={(e) => set('long_description_en', e.target.value)} />
             </label>
             <label className={styles.field}>
               <span>وقت التحضير (دقيقة)</span>
@@ -269,6 +292,11 @@ export function ProductEditor({ product, categories, defaultCategory, onClose }:
               <span>كلمات للبحث (افصل بفاصلة)</span>
               <input className={styles.input} value={draft.tags} onChange={(e) => set('tags', e.target.value)} placeholder="مشويات، حار، عائلي" />
               {err('tags')}
+            </label>
+            <label className={`${styles.field} ${styles.wide}`}>
+              <span>كلمات البحث بالإنجليزي</span>
+              <input className={styles.input} dir="ltr" value={draft.tags_en} onChange={(e) => set('tags_en', e.target.value)} placeholder="Grills, Spicy, Family" />
+              {err('tags_en')}
             </label>
             {!isNew && (
               <label className={`${styles.field} ${styles.wide}`}>
@@ -301,7 +329,7 @@ export function ProductEditor({ product, categories, defaultCategory, onClose }:
                 <p className={styles.hint}>زي الحجم (ربع / نص كيلو) أو الإضافات (عيش زيادة، طحينة). الفرق في السعر بيتضاف على سعر الصنف.</p>
               </div>
               <button type="button" className={styles.ghostBtn} disabled={draft.groups.length >= 10}
-                onClick={() => setDraft((current) => ({ ...current, groups: [...current.groups, { key: newKey(), name: '', rule: 'one', min: '1', max: '1', options: [blankOption(), blankOption()] }] }))}>
+                onClick={() => setDraft((current) => ({ ...current, groups: [...current.groups, { key: newKey(), name: '', name_en: '', rule: 'one', min: '1', max: '1', options: [blankOption(), blankOption()] }] }))}>
                 <Plus size={16} /><span>مجموعة جديدة</span>
               </button>
             </div>
@@ -310,6 +338,7 @@ export function ProductEditor({ product, categories, defaultCategory, onClose }:
               <fieldset key={group.key} className={styles.group} aria-label={`مجموعة ${group.name || groupIndex + 1}`}>
                 <div className={styles.groupTop}>
                   <input className={styles.input} value={group.name} onChange={(e) => setGroup(group.key, { name: e.target.value })} placeholder="اسم المجموعة: الحجم" aria-label={`اسم المجموعة ${groupIndex + 1}`} maxLength={80} />
+                  <input className={`${styles.input} ${styles.groupEn}`} dir="ltr" value={group.name_en} onChange={(e) => setGroup(group.key, { name_en: e.target.value })} placeholder="Size" aria-label={`اسم المجموعة ${groupIndex + 1} بالإنجليزي`} maxLength={80} />
                   <select className={styles.input} value={group.rule} onChange={(e) => setGroup(group.key, { rule: e.target.value as Rule })} aria-label={`نوع الاختيار في المجموعة ${groupIndex + 1}`}>
                     {(Object.keys(RULE_LABELS) as Rule[]).map((rule) => <option key={rule} value={rule}>{RULE_LABELS[rule]}</option>)}
                   </select>
@@ -329,6 +358,7 @@ export function ProductEditor({ product, categories, defaultCategory, onClose }:
                   {group.options.map((option, optionIndex) => (
                     <li key={option.key} className={styles.option}>
                       <input className={styles.input} value={option.name} onChange={(e) => setOption(group.key, option.key, { name: e.target.value })} placeholder={optionIndex === 0 ? 'ربع كيلو' : 'نص كيلو'} aria-label={`اسم الاختيار ${optionIndex + 1}`} maxLength={80} />
+                      <input className={`${styles.input} ${styles.optionEn}`} dir="ltr" value={option.name_en} onChange={(e) => setOption(group.key, option.key, { name_en: e.target.value })} placeholder={optionIndex === 0 ? 'Quarter kilo' : 'Half kilo'} aria-label={`اسم الاختيار ${optionIndex + 1} بالإنجليزي`} maxLength={80} />
                       <label className={styles.delta}>
                         <span>+ج.م</span>
                         <input className={styles.input} type="number" min="0" step="0.5" inputMode="decimal" value={option.price_delta} onChange={(e) => setOption(group.key, option.key, { price_delta: e.target.value })} aria-label={`زيادة السعر لـ ${option.name || `الاختيار ${optionIndex + 1}`}`} />

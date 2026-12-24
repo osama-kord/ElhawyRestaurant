@@ -4,9 +4,9 @@ import { cx } from '../lib/utils';
 import styles from './Logo.module.css';
 
 export function Logo({ compact = false, inverse = false }: { compact?: boolean; inverse?: boolean }) {
-  const { language } = useLanguage();
+  const { t } = useLanguage();
   return (
-    <Link to="/" className={cx(styles.logo, inverse && styles.inverse, compact && styles.compact)} aria-label={language === 'ar' ? 'الحاوي — الرئيسية' : 'Elhawy Grill — Home'}>
+    <Link to="/" className={cx(styles.logo, inverse && styles.inverse, compact && styles.compact)} aria-label={t('logoHome')}>
       <span className={styles.mark} aria-hidden="true">
         <svg viewBox="0 0 48 52" fill="none">
           <path d="M26 3c1 11-9 14-6 26 2-6 7-8 10-14 9 9 14 18 10 29-4 12-19 16-29 10C1 48-1 35 7 23c4-6 10-10 16-13-1 8 1 13 5 16-2-10 0-17-2-23Z" fill="currentColor" />
@@ -15,7 +15,7 @@ export function Logo({ compact = false, inverse = false }: { compact?: boolean; 
         </svg>
       </span>
       <span className={styles.words}>
-        <strong>{language === 'ar' ? 'الحاوي' : 'ELHAWY'}</strong>
+        <strong>{t('logoWord')}</strong>
         <small>ELHAWY GRILL</small>
       </span>
     </Link>

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, currentLanguage } from '../lib/api';
+import { translate } from '../i18n/translations';
 import { demoBranches, demoCategories, demoProducts, demoSettings } from '../lib/demo';
 import type { Branch, Category, DeliveryZone, OrderPayload, OrderResponse, Product, Settings } from '../types';
 
@@ -63,7 +64,8 @@ const fallbackProducts = (filters?: ProductFilters) => {
   if (filters?.search?.trim()) {
     const term = filters.search.trim().toLocaleLowerCase('ar');
     products = products.filter((item) =>
-      [item.name, item.description, item.category_name, ...item.tags].join(' ').toLocaleLowerCase('ar').includes(term),
+      [item.name, item.name_en, item.description, item.description_en, item.category_name, item.category_name_en, ...item.tags, ...(item.tags_en || [])]
+        .join(' ').toLocaleLowerCase('ar').includes(term),
     );
   }
   if (filters?.featured) products = products.filter((item) => item.is_featured);
@@ -97,7 +99,7 @@ export const useProduct = (slug: string) => {
         return { data: await api.product(slug), fallback: false };
       } catch {
         const product = demoProducts.find((item) => item.slug === slug);
-        if (!product) throw new Error('المنتج غير موجود');
+        if (!product) throw new Error(translate(currentLanguage(), 'productNotFound'));
         return { data: product, fallback: true };
       }
     },
@@ -156,4 +158,4 @@ export const useTrackOrder = (orderNumber: string) =>
   });
 
 export const errorMessage = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'حدث خطأ غير متوقع. حاول مرة أخرى.';
+  error instanceof ApiError ? error.message : translate(currentLanguage(), 'unexpectedError');

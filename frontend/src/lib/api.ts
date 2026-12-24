@@ -1,3 +1,4 @@
+import { translate } from '../i18n/translations';
 import type {
   ApiList,
   AuthUser,
@@ -40,6 +41,18 @@ import type {
   Product,
   Settings,
 } from '../types';
+
+/**
+ * The customer's site language. Public requests send it so the server answers errors in
+ * English; dashboard and kitchen requests never do, so staff screens stay Arabic.
+ */
+let siteLanguage: 'ar' | 'en' = 'ar';
+export const setSiteLanguage = (language: 'ar' | 'en') => { siteLanguage = language; };
+const isStaffScreen = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard');
+const englishSite = () => siteLanguage === 'en' && !isStaffScreen();
+/** The language for messages built outside React: Arabic on staff screens. */
+export const currentLanguage = (): 'ar' | 'en' => (englishSite() ? 'en' : 'ar');
+const connectionError = () => translate(currentLanguage(), 'connectionError');
 
 const configuredBase = import.meta.env.VITE_API_URL as string | undefined;
 export const API_BASE = (configuredBase || '/api').replace(/\/$/, '');
@@ -104,9 +117,10 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
       const csrfToken = readCookie('csrftoken');
       if (csrfToken) headers.set('X-CSRFToken', csrfToken);
     }
+    if (englishSite()) headers.set('X-Site-Language', 'en');
     response = await fetch(resolveUrl(path), { ...init, headers, credentials: 'include' });
   } catch {
-    throw new ApiError('تعذر الاتصال بالمطعم. تحقق من الاتصال وحاول مرة أخرى.', 0);
+    throw new ApiError(connectionError(), 0);
   }
 
   if (!response.ok) {
@@ -123,7 +137,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
       ? String(data.detail)
       : data.message
         ? String(data.message)
-        : firstFieldMessage(details) || `حدث خطأ أثناء تنفيذ الطلب (${response.status}).`;
+        : firstFieldMessage(details) || translate(currentLanguage(), 'requestFailed', { status: response.status });
     throw new ApiError(message, response.status, details);
   }
 
@@ -137,13 +151,13 @@ export const downloadFile = async (path: string, fallbackName: string) => {
   try {
     response = await fetch(resolveUrl(path), { credentials: 'include' });
   } catch {
-    throw new ApiError('تعذر الاتصال بالمطعم. تحقق من الاتصال وحاول مرة أخرى.', 0);
+    throw new ApiError(connectionError(), 0);
   }
   if (!response.ok) {
     let details: unknown = null;
     try { details = await response.json(); } catch { /* not JSON */ }
     const data = (details && typeof details === 'object' ? details : {}) as Record<string, unknown>;
-    throw new ApiError(data.detail ? String(data.detail) : firstFieldMessage(details) || `حدث خطأ أثناء التنزيل (${response.status}).`, response.status, details);
+    throw new ApiError(data.detail ? String(data.detail) : firstFieldMessage(details) || translate(currentLanguage(), 'downloadFailed', { status: response.status }), response.status, details);
   }
   const name = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/)?.[1] || fallbackName;
   const url = URL.createObjectURL(await response.blob());

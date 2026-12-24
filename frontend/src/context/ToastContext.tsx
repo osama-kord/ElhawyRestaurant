@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { ToastMessage } from '../types';
 import { useLanguage } from './LanguageContext';
+import { translate } from '../i18n/translations';
 import styles from './ToastContext.module.css';
 
 interface ToastContextValue {
@@ -27,7 +28,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className={styles.toastRegion} dir={dir} aria-live="polite" aria-label={dir === 'rtl' ? 'إشعارات' : 'Notifications'}>
+      <div className={styles.toastRegion} dir={dir} aria-live="polite" aria-label={translate(dir === 'rtl' ? 'ar' : 'en', 'notifications')}>
         {messages.map((message) => (
           <div key={message.id} className={`${styles.toast} ${styles[message.tone]}`} role="status">
             {message.tone === 'success' ? <CheckCircle2 size={20} /> : message.tone === 'error' ? <XCircle size={20} /> : <Info size={20} />}

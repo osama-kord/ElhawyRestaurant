@@ -17,7 +17,10 @@ FIELD_LABELS = {
     # menu
     "name": "الاسم", "price": "السعر", "old_price": "السعر قبل الخصم", "is_available": "متاح",
     "is_active": "ظاهر", "is_featured": "مميز", "is_popular": "الأكثر طلبًا", "description": "الوصف",
-    "long_description": "التفاصيل", "category": "القسم", "slug": "الرابط",
+    "long_description": "التفاصيل", "name_en": "الاسم بالإنجليزي",
+    "description_en": "الوصف بالإنجليزي", "long_description_en": "التفاصيل بالإنجليزي",
+    "tags_en": "كلمات البحث بالإنجليزي", "address_en": "العنوان بالإنجليزي",
+    "tagline_en": "الشعار بالإنجليزي", "pause_message_en": "رسالة الإيقاف بالإنجليزي", "category": "القسم", "slug": "الرابط",
     "preparation_minutes": "وقت التحضير", "calories": "السعرات", "tags": "كلمات البحث",
     "order": "الترتيب", "option_groups": "الاختيارات والإضافات", "image": "الصورة", "icon": "الأيقونة",
     # settings

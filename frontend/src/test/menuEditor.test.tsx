@@ -142,8 +142,8 @@ describe('dashboard menu editor', () => {
     await waitFor(() => expect(sent('POST', '/manage/products/7/image/')).toHaveLength(1));
     const body = JSON.parse(String(sent('POST', '/manage/products/')[0].body));
     expect(body).toMatchObject({ category: 10, name: 'شيش طاووق', price: '150', tags: ['دجاج', 'مشوي'], old_price: null });
-    expect(body.option_groups).toEqual([{ name: 'الحجم', min_select: 1, max_select: 1, options: [
-      { name: 'عادي', price_delta: '0', is_available: true }, { name: 'كبير', price_delta: '40', is_available: true }] }]);
+    expect(body.option_groups).toEqual([{ name: 'الحجم', name_en: '', min_select: 1, max_select: 1, options: [
+      { name: 'عادي', name_en: '', price_delta: '0', is_available: true }, { name: 'كبير', name_en: '', price_delta: '40', is_available: true }] }]);
     const upload = sent('POST', '/manage/products/7/image/')[0].body as FormData;
     expect(upload).toBeInstanceOf(FormData);
     expect((upload.get('image') as File).name).toBe('dish.jpg');
@@ -175,7 +175,7 @@ describe('dashboard menu editor', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ التعديلات' }));
     await waitFor(() => expect(sent('PATCH', '/manage/products/1/')).toHaveLength(1));
     const body = JSON.parse(String(sent('PATCH', '/manage/products/1/')[0].body));
-    expect(body.option_groups).toEqual([{ id: 5, name: 'الحجم', min_select: 1, max_select: 1, options: [{ id: 52, name: 'نص كيلو ضاني', price_delta: '180', is_available: true }] }]);
+    expect(body.option_groups).toEqual([{ id: 5, name: 'الحجم', name_en: '', min_select: 1, max_select: 1, options: [{ id: 52, name: 'نص كيلو ضاني', name_en: '', price_delta: '180', is_available: true }] }]);
   });
 
   it('adds a category', async () => {

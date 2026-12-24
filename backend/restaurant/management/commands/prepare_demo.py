@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from restaurant.demo_english import english
 from restaurant.models import (
     Branch, Coupon, DeliveryZone, DiningTable, Order, OrderItem, OrderStatusEvent, Product, RestaurantSettings,
 )
@@ -116,7 +117,8 @@ class Command(BaseCommand):
         for data in COUPONS:
             Coupon.objects.update_or_create(
                 code=data["code"],
-                defaults={**data, "is_active": True, "starts_at": None, "ends_at": None,
+                defaults={**data, "description_en": english(data["description"]),
+                          "is_active": True, "starts_at": None, "ends_at": None,
                           "max_uses": None, "max_uses_per_phone": None},
             )
 

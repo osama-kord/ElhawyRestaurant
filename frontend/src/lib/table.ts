@@ -4,6 +4,7 @@ export interface TableSession {
   label: string;
   branch: number;
   branch_name: string;
+  branch_name_en?: string;
   /** When it was scanned (ms); a visit is assumed over after a few hours. */
   at: number;
 }

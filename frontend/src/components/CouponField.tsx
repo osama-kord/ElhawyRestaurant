@@ -9,8 +9,7 @@ import styles from './CouponField.module.css';
 
 /** Promo code box: checks the code with the server, then the cart applies it live. */
 export function CouponField() {
-  const { language } = useLanguage();
-  const ar = language === 'ar';
+  const { t, pick } = useLanguage();
   const { coupon, setCoupon, totals } = useCart();
   const { data: settings } = useSettings();
   const [open, setOpen] = useState(false);
@@ -28,7 +27,7 @@ export function CouponField() {
       setCode('');
       setOpen(false);
     } catch (err) {
-      setError(fieldErrors(err).code || (err instanceof ApiError ? err.message : ar ? 'تعذر التحقق من الكود.' : 'Could not check the code.'));
+      setError(fieldErrors(err).code || (err instanceof ApiError ? err.message : t('couponCheckFailed')));
     } finally {
       setChecking(false);
     }
@@ -42,28 +41,28 @@ export function CouponField() {
           <strong dir="ltr">{coupon.code}</strong>
           <small>
             {totals.couponShortfall > 0
-              ? (ar ? `ضيف ${formatPrice(totals.couponShortfall, settings.currency)} كمان عشان الكود يشتغل` : `Add ${formatPrice(totals.couponShortfall, settings.currency)} more to use this code`)
-              : coupon.description || (ar ? `وفّرت ${formatPrice(totals.discount, settings.currency)}` : `You save ${formatPrice(totals.discount, settings.currency)}`)}
+              ? t('couponAddMore', { amount: formatPrice(totals.couponShortfall, settings.currency) })
+              : pick(coupon, 'description') || t('couponYouSave', { amount: formatPrice(totals.discount, settings.currency) })}
           </small>
         </div>
-        <button type="button" onClick={() => setCoupon(null)} aria-label={ar ? 'شيل الكود' : 'Remove code'}><X size={16} /></button>
+        <button type="button" onClick={() => setCoupon(null)} aria-label={t('couponRemove')}><X size={16} /></button>
       </div>
     );
   }
 
   if (!open) {
-    return <button type="button" className={styles.toggle} onClick={() => setOpen(true)}><TicketPercent size={17} />{ar ? 'معاك كود خصم؟' : 'Have a promo code?'}</button>;
+    return <button type="button" className={styles.toggle} onClick={() => setOpen(true)}><TicketPercent size={17} />{t('couponHave')}</button>;
   }
 
   return (
     <form className={styles.form} onSubmit={apply} noValidate>
-      <label htmlFor="coupon-code" className="srOnly">{ar ? 'كود الخصم' : 'Promo code'}</label>
+      <label htmlFor="coupon-code" className="srOnly">{t('couponLabel')}</label>
       <div className={styles.row}>
         <input id="coupon-code" dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} maxLength={32}
-          onChange={(event) => { setCode(event.target.value); setError(''); }} placeholder={ar ? 'كود الخصم' : 'Promo code'}
+          onChange={(event) => { setCode(event.target.value); setError(''); }} placeholder={t('couponLabel')}
           aria-invalid={Boolean(error)} aria-describedby={error ? 'coupon-error' : undefined} autoFocus />
         <button type="submit" className="btn btnDark btnSm" disabled={!code.trim() || checking}>
-          {checking ? <LoaderCircle size={16} className={styles.spin} /> : ar ? 'تطبيق' : 'Apply'}
+          {checking ? <LoaderCircle size={16} className={styles.spin} /> : t('couponApply')}
         </button>
       </div>
       {error && <p className={styles.error} id="coupon-error" role="alert">{error}</p>}

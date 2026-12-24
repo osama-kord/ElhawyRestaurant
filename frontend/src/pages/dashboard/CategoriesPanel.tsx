@@ -16,9 +16,12 @@ function CategoryRow({ category, index, total, onMove }: { category: ManageCateg
   const queryClient = useQueryClient();
   const [name, setName] = useState(category.name);
   const [description, setDescription] = useState(category.description);
+  const [nameEn, setNameEn] = useState(category.name_en ?? '');
+  const [descriptionEn, setDescriptionEn] = useState(category.description_en ?? '');
   const file = useRef<HTMLInputElement>(null);
   const refresh = () => { queryClient.invalidateQueries({ queryKey: ['manage'] }); queryClient.invalidateQueries({ queryKey: ['categories'] }); };
-  const changed = name.trim() !== category.name || description.trim() !== category.description;
+  const changed = name.trim() !== category.name || description.trim() !== category.description
+    || nameEn.trim() !== (category.name_en ?? '') || descriptionEn.trim() !== (category.description_en ?? '');
 
   const update = useMutation({
     mutationFn: (input: ManageCategoryInput) => api.manageUpdateCategory(category.id, input),
@@ -46,9 +49,11 @@ function CategoryRow({ category, index, total, onMove }: { category: ManageCateg
         <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} aria-label={`اسم قسم ${category.name}`} maxLength={80} />
         <input className={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} aria-label={`وصف قسم ${category.name}`} placeholder="وصف قصير (اختياري)" maxLength={255} />
         <small className={menu.dishMeta}>{category.product_count} صنف</small>
+        <input className={styles.input} dir="ltr" value={nameEn} onChange={(e) => setNameEn(e.target.value)} aria-label={`اسم قسم ${category.name} بالإنجليزي`} placeholder="English name" maxLength={120} />
+        <input className={styles.input} dir="ltr" value={descriptionEn} onChange={(e) => setDescriptionEn(e.target.value)} aria-label={`وصف قسم ${category.name} بالإنجليزي`} placeholder="English description (optional)" maxLength={255} />
       </div>
       <div className={menu.categoryTools}>
-        {changed && <button type="button" className={styles.priceSaveBtn} disabled={!name.trim() || update.isPending} onClick={() => update.mutate({ name: name.trim(), description: description.trim() })}>حفظ</button>}
+        {changed && <button type="button" className={styles.priceSaveBtn} disabled={!name.trim() || update.isPending} onClick={() => update.mutate({ name: name.trim(), description: description.trim(), name_en: nameEn.trim(), description_en: descriptionEn.trim() })}>حفظ</button>}
         <Switch checked={category.is_active} onChange={(value) => update.mutate({ is_active: value })} label={`إظهار قسم ${category.name}`} disabled={update.isPending} />
         <button type="button" className={menu.iconBtn} onClick={() => onMove(-1)} disabled={index === 0} aria-label={`طلّع ${category.name} لفوق`}><ArrowUp size={15} /></button>
         <button type="button" className={menu.iconBtn} onClick={() => onMove(1)} disabled={index === total - 1} aria-label={`نزّل ${category.name} لتحت`}><ArrowDown size={15} /></button>
@@ -114,7 +119,7 @@ export function CategoriesPanel() {
       ) : (
         <ul className={menu.categoryList}>
           {list.map((category, index) => (
-            <CategoryRow key={`${category.id}-${category.name}-${category.description}`} category={category} index={index} total={list.length} onMove={(by) => move(index, by)} />
+            <CategoryRow key={`${category.id}-${category.name}-${category.description}-${category.name_en ?? ''}-${category.description_en ?? ''}`} category={category} index={index} total={list.length} onMove={(by) => move(index, by)} />
           ))}
         </ul>
       )}

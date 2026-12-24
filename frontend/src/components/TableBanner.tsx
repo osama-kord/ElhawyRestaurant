@@ -9,20 +9,19 @@ import styles from './TableBanner.module.css';
 export function TableBanner() {
   const { table, setTable } = useCart();
   const { pathname } = useLocation();
-  const { language } = useLanguage();
+  const { t, pick } = useLanguage();
   const { toast } = useToast();
   if (!table || pathname.startsWith('/t/')) return null;
-  const ar = language === 'ar';
   const leave = () => {
     setTable(null);
-    toast(ar ? 'تمام، رجعنا للطلب العادي (توصيل أو استلام).' : 'Back to delivery or pickup.');
+    toast(t('tableLeftToast'));
   };
   return (
     <div className={styles.banner} role="status">
       <UtensilsCrossed size={16} aria-hidden="true" />
-      <span>{ar ? <>بتطلب لـ <b>ترابيزة {table.label}</b> · {table.branch_name}</> : <>Ordering for <b>table {table.label}</b> · {table.branch_name}</>}</span>
+      <span>{t('orderingForTable')} <b>{t('tableNumber', { label: table.label })}</b> · {pick(table, 'branch_name')}</span>
       <button type="button" className={styles.leave} onClick={leave}>
-        <X size={14} aria-hidden="true" />{ar ? 'مش في المطعم؟' : 'Not here?'}
+        <X size={14} aria-hidden="true" />{t('notAtRestaurant')}
       </button>
     </div>
   );

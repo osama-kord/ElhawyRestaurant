@@ -1,4 +1,6 @@
-import type { CartItem, Product, SelectedOption } from '../types';
+import { localized } from './localize';
+import { translate } from '../i18n/translations';
+import type { CartItem, Language, Product, SelectedOption } from '../types';
 
 /** What we remember about an order on this device, so the customer can repeat or track it. */
 export interface RecentOrder {
@@ -6,7 +8,10 @@ export interface RecentOrder {
   code?: string;
   created_at: string;
   total: number;
-  lines: Array<{ product_id: number; name: string; quantity: number; option_ids: number[]; option_names: string[] }>;
+  lines: Array<{
+    product_id: number; name: string; name_en?: string; quantity: number;
+    option_ids: number[]; option_names: string[]; option_names_en?: string[];
+  }>;
 }
 
 const KEY = 'elhawy-recent-orders-v1';
@@ -30,9 +35,11 @@ export const rememberOrder = (order: { order_number: string; code?: string; tota
     lines: items.map((item) => ({
       product_id: item.product.id,
       name: item.product.name,
+      name_en: item.product.name_en || '',
       quantity: item.quantity,
       option_ids: item.options.map((option) => option.id),
       option_names: item.options.map((option) => option.name),
+      option_names_en: item.options.map((option) => option.name_en || option.name),
     })),
   };
   try {
@@ -60,10 +67,17 @@ export const rebuildOrder = (order: RecentOrder, products: Product[]) => {
       const group = groups.find((candidate) => candidate.options.some((option) => option.id === id));
       const option = group?.options.find((candidate) => candidate.id === id);
       if (!group || !option || !option.is_available) { missing = true; break; }
-      options.push({ id, group_id: group.id, group: group.name, name: option.name, price_delta: option.price_delta });
+      options.push({ id, group_id: group.id, group: group.name, group_en: group.name_en, name: option.name, name_en: option.name_en, price_delta: option.price_delta });
     }
     if (missing) { skipped.push(line.name); continue; }
     lines.push({ product, quantity: line.quantity, options });
   }
   return { lines, skipped };
+};
+
+/** A remembered line in the site language ("2× Kebab (Half kilo)"), falling back to Arabic. */
+export const describeRecentLine = (line: RecentOrder['lines'][number], language: Language) => {
+  const name = localized(line, 'name', language);
+  const options = language === 'en' && line.option_names_en?.length ? line.option_names_en : line.option_names;
+  return `${line.quantity}× ${name}${options.length ? ` (${options.join(translate(language, 'listSeparator'))})` : ''}`;
 };

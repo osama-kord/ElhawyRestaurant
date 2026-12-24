@@ -21,6 +21,7 @@ class HoursStatus:
     closes_at: datetime | None  # end of the current shift, when open
     next_open_at: datetime | None  # start of the next shift, when closed
     message: str
+    message_en: str = ""
 
     def as_dict(self) -> dict:
         return {
@@ -29,6 +30,7 @@ class HoursStatus:
             "closes_at": self.closes_at.isoformat() if self.closes_at else None,
             "next_open_at": self.next_open_at.isoformat() if self.next_open_at else None,
             "message": self.message,
+            "message_en": self.message_en,
         }
 
 
@@ -64,9 +66,14 @@ def hours_status(settings: RestaurantSettings, now: datetime | None = None) -> H
     is_open = current_end is not None
     accepting = is_open and settings.is_accepting_orders
     if accepting:
-        message = ""
+        message = message_en = ""
     elif is_open:
         message = settings.pause_message or "المطبخ عليه ضغط كبير دلوقتي، وموقفين الطلبات الجديدة لدقايق."
+        # A custom Arabic note without an English copy is shown as is.
+        message_en = settings.pause_message_en or settings.pause_message or (
+            "The kitchen is very busy right now, so new orders are paused for a few minutes."
+        )
     else:
         message = "المطعم مقفول دلوقتي."
-    return HoursStatus(is_open, accepting, current_end, next_open, message)
+        message_en = "The restaurant is closed right now."
+    return HoursStatus(is_open, accepting, current_end, next_open, message, message_en)

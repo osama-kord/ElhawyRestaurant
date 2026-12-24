@@ -9,7 +9,7 @@ import { Switch } from './Switch';
 import styles from './Dashboard.module.css';
 
 const ZONES_KEY = ['manage', 'zones'] as const;
-const emptyZone = { name: '', fee: '', minimum_order: '', extra_minutes: '0' };
+const emptyZone = { name: '', name_en: '', fee: '', minimum_order: '', extra_minutes: '0' };
 
 /** Delivery areas with their own fee, minimum order and extra delivery time. */
 export function DashboardZonesPage() {
@@ -44,13 +44,14 @@ export function DashboardZonesPage() {
     if (!draft.name.trim() || draft.fee === '') return;
     create.mutate({
       name: draft.name.trim(),
+      name_en: draft.name_en.trim(),
       fee: draft.fee,
       minimum_order: draft.minimum_order === '' ? null : draft.minimum_order,
       extra_minutes: Number(draft.extra_minutes || 0),
       is_active: true,
     });
   };
-  const saveField = (zone: ManageDeliveryZone, field: 'name' | 'fee' | 'minimum_order' | 'extra_minutes', raw: string) => {
+  const saveField = (zone: ManageDeliveryZone, field: 'name' | 'name_en' | 'fee' | 'minimum_order' | 'extra_minutes', raw: string) => {
     const current = zone[field] === null || zone[field] === undefined ? '' : String(zone[field]);
     if (raw.trim() === current) return;
     if (field === 'name' && !raw.trim()) return;
@@ -76,6 +77,10 @@ export function DashboardZonesPage() {
           <input id="zone-name" className={styles.input} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={80} required placeholder="مثال: مدينة نصر" />
         </div>
         <div className={styles.field}>
+          <label className={styles.label} htmlFor="zone-name-en">الاسم بالإنجليزي</label>
+          <input id="zone-name-en" className={styles.input} dir="ltr" value={draft.name_en} onChange={(e) => setDraft({ ...draft, name_en: e.target.value })} maxLength={100} placeholder="Nasr City" />
+        </div>
+        <div className={styles.field}>
           <label className={styles.label} htmlFor="zone-fee">رسوم التوصيل</label>
           <input id="zone-fee" className={styles.input} type="number" min="0" step="0.01" inputMode="decimal" value={draft.fee} onChange={(e) => setDraft({ ...draft, fee: e.target.value })} required />
         </div>
@@ -99,9 +104,10 @@ export function DashboardZonesPage() {
       ) : (
         <div className={styles.zoneList}>
           {query.data.map((zone) => (
-            <article key={`${zone.id}-${zone.name}-${zone.fee}-${zone.minimum_order}-${zone.extra_minutes}`} className={`${styles.zoneRow} ${zone.is_active ? '' : styles.zoneRowInactive}`} data-testid="zone-row">
+            <article key={`${zone.id}-${zone.name}-${zone.name_en ?? ''}-${zone.fee}-${zone.minimum_order}-${zone.extra_minutes}`} className={`${styles.zoneRow} ${zone.is_active ? '' : styles.zoneRowInactive}`} data-testid="zone-row">
               <div>
                 <input className={`${styles.input} ${styles.zoneName}`} defaultValue={zone.name} aria-label="اسم المنطقة" onBlur={(e) => saveField(zone, 'name', e.target.value)} />
+                <input className={styles.input} dir="ltr" defaultValue={zone.name_en ?? ''} placeholder="English name" aria-label={`اسم ${zone.name} بالإنجليزي`} onBlur={(e) => saveField(zone, 'name_en', e.target.value)} maxLength={100} />
                 <span className={styles.zoneMeta}>{zone.order_count} طلب</span>
               </div>
               <input className={styles.input} type="number" min="0" step="0.01" defaultValue={String(zone.fee)} aria-label={`رسوم توصيل ${zone.name}`} onBlur={(e) => saveField(zone, 'fee', e.target.value)} />

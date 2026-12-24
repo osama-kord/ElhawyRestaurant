@@ -15,7 +15,7 @@ import styles from './MenuPage.module.css';
 import { Eyebrow } from '../components/Eyebrow';
 
 export function MenuPage() {
-  const { t, language } = useLanguage();
+  const { t, language, pick } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   // /menu/<slug> is a shareable link to one dish: the menu with that dish open.
   const { slug } = useParams();
@@ -24,7 +24,7 @@ export function MenuPage() {
   const { data: sharedProduct, isError: sharedMissing } = useProduct(slug ?? '');
   const closeShared = () => navigate({ pathname: '/menu', search: location.search }, { replace: true });
   useEffect(() => { if (slug && sharedMissing) navigate({ pathname: '/menu', search: location.search }, { replace: true }); }, [slug, sharedMissing, navigate, location.search]);
-  useDocumentMeta(slug && sharedProduct ? sharedProduct.name : 'المنيو', slug && sharedProduct ? sharedProduct.description : undefined);
+  useDocumentMeta(slug && sharedProduct ? pick(sharedProduct, 'name') : t('titleMenu'), slug && sharedProduct ? pick(sharedProduct, 'description') : undefined);
   const categoryParam = searchParams.get('category') || 'all';
   const searchParam = searchParams.get('search') || '';
   const [search, setSearch] = useState(searchParam);
@@ -51,13 +51,13 @@ export function MenuPage() {
     setSearchParams(next, { replace: true });
   };
   const clearFilters = () => { setSearch(''); setSort('recommended'); setAvailableOnly(false); setSearchParams({}, { replace: true }); };
-  const visibleProducts = useMemo(() => sortProducts(availableOnly ? products.filter((product) => product.is_available) : products, sort), [products, sort, availableOnly]);
+  const visibleProducts = useMemo(() => sortProducts(availableOnly ? products.filter((product) => product.is_available) : products, sort, language), [products, sort, availableOnly, language]);
   const activeCategory = categories.find((category) => category.slug === categoryParam);
 
   return (
     <>
       <section className="pageHero">
-        <div className="container pageHeroContent"><Eyebrow ar="قائمة الحاوي" en="ELHAWY GRILL — MENU" /><h1>{t('menuTitle')}</h1><p>{t('menuSubtitle')}</p></div>
+        <div className="container pageHeroContent"><Eyebrow k="eyebrowElhawyGrillMenu" /><h1>{t('menuTitle')}</h1><p>{t('menuSubtitle')}</p></div>
       </section>
       <section className="pageBody">
         <div className="container">
@@ -73,17 +73,17 @@ export function MenuPage() {
           <div className={styles.categoryBar} role="group" aria-label={t('categories')}>
             {categoriesLoading ? Array.from({ length: 5 }, (_, i) => <span key={i} className="skeleton" style={{ width: 90, height: 40, borderRadius: 999 }} />) : <>
               <button type="button" className={cx(styles.categoryPill, categoryParam === 'all' && styles.active)} onClick={() => setCategory('all')} aria-pressed={categoryParam === 'all'}><UtensilsCrossed size={16} />{t('all')}<span>{products.length}</span></button>
-              {categories.map((category) => <button type="button" key={category.id} className={cx(styles.categoryPill, categoryParam === category.slug && styles.active)} onClick={() => setCategory(category.slug)} aria-pressed={categoryParam === category.slug}>{category.name}</button>)}
+              {categories.map((category) => <button type="button" key={category.id} className={cx(styles.categoryPill, categoryParam === category.slug && styles.active)} onClick={() => setCategory(category.slug)} aria-pressed={categoryParam === category.slug}>{pick(category, 'name')}</button>)}
             </>}
           </div>
 
           <div className={styles.resultsHeader}>
-            <div><span className={styles.resultsKicker}>{activeCategory?.name || t('menu')}</span><h2>{search ? `«${search}»` : activeCategory?.name || t('popular')}</h2></div>
+            <div><span className={styles.resultsKicker}>{pick(activeCategory, 'name') || t('menu')}</span><h2>{search ? t('searchQuoted', { q: search }) : pick(activeCategory, 'name') || t('popular')}</h2></div>
             <p><SlidersHorizontal size={15} />{visibleProducts.length} {t('results')}</p>
           </div>
 
           {isLoading ? <ProductGridSkeleton count={8} /> : visibleProducts.length ? <div className={styles.productGrid}>{visibleProducts.map((product, index) => <ProductCard product={product} priority={index < 4} key={product.id} />)}</div> : <EmptyState icon={Search} title={t('noResults')} text={t('noResultsText')} action={<button type="button" className="btn btnPrimary" onClick={clearFilters}><X size={16} />{t('resetFilters')}</button>} />}
-          {!isLoading && visibleProducts.length > 0 && <div className={styles.menuFooterNote}><Flame size={17} /><span>{language === 'ar' ? 'كل طلب بيتحضّر طازة بعد ما تأكده. الأسعار بالجنيه المصري.' : 'Every order is prepared fresh after confirmation. Prices are in EGP.'}</span></div>}
+          {!isLoading && visibleProducts.length > 0 && <div className={styles.menuFooterNote}><Flame size={17} /><span>{t('menuFooterNote')}</span></div>}
         </div>
       </section>
       {slug && sharedProduct && <ProductDetailModal product={sharedProduct} onClose={closeShared} />}
