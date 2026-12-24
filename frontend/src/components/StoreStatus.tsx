@@ -20,7 +20,7 @@ export function StoreStatusBadge({ className, tone = 'light' }: { className?: st
 
 /** Explains why checkout is blocked; renders nothing while orders are accepted. */
 export function StoreClosedBanner() {
-  const { t, language } = useLanguage();
+  const { t, language, pick } = useLanguage();
   const { data: settings } = useSettings();
   const status = settings.status;
   if (!status || status.accepting_orders) return null;
@@ -29,7 +29,7 @@ export function StoreClosedBanner() {
       <span><Clock3 size={20} /></span>
       <div>
         <strong>{status.is_open ? t('ordersPaused') : t('closedOrderingTitle')}</strong>
-        <p>{status.message ? `${status.message} ` : ''}{describeStoreStatus(status, language)}. {t('closedOrderingText')}</p>
+        <p>{pick(status, 'message') ? `${pick(status, 'message')} ` : ''}{describeStoreStatus(status, language)}. {t('closedOrderingText')}</p>
       </div>
     </div>
   );

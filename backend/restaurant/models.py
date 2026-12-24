@@ -32,6 +32,8 @@ from .validators import (
 
 class OrderedModel(models.Model):
     name = models.CharField(max_length=120, validators=[ARABIC_NAME, validate_non_blank])
+    # English copy shown when the customer switches the site to English; blank = show Arabic.
+    name_en = models.CharField(max_length=120, blank=True)
     slug = models.SlugField(max_length=140, unique=True)
     order = models.PositiveIntegerField(default=0, db_index=True)
     is_active = models.BooleanField(default=True)
@@ -48,10 +50,13 @@ class RestaurantSettings(models.Model):
     name = models.CharField(
         max_length=120, default="مطعم الحاوي", validators=[ARABIC_NAME]
     )
+    name_en = models.CharField(max_length=120, blank=True)
     tagline = models.CharField(max_length=200, blank=True)
+    tagline_en = models.CharField(max_length=200, blank=True)
     phone = models.CharField(max_length=20, default="01000000000", validators=[validate_phone])
     whatsapp = models.CharField(max_length=20, default="01000000000", validators=[validate_phone])
     address = models.CharField(max_length=250, blank=True)
+    address_en = models.CharField(max_length=250, blank=True)
     opening_hours = models.JSONField(
         default=dict, blank=True, validators=[validate_opening_hours]
     )
@@ -76,6 +81,7 @@ class RestaurantSettings(models.Model):
         default=True, help_text="أوقف استقبال الطلبات مؤقتًا (زحمة أو عطل) بدون تعديل المواعيد."
     )
     pause_message = models.CharField(max_length=160, blank=True)
+    pause_message_en = models.CharField(max_length=160, blank=True)
 
     class Meta:
         verbose_name = "إعدادات المطعم"
@@ -107,6 +113,7 @@ class RestaurantSettings(models.Model):
 
 class Category(OrderedModel):
     description = models.TextField(max_length=600, blank=True)
+    description_en = models.TextField(max_length=600, blank=True)
     image = models.ImageField(
         upload_to="categories/", blank=True, null=True,
         validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
@@ -134,7 +141,9 @@ class Product(OrderedModel):
         Category, on_delete=models.PROTECT, related_name="products"
     )
     description = models.CharField(max_length=300, blank=True)
+    description_en = models.CharField(max_length=300, blank=True)
     long_description = models.TextField(max_length=3000, blank=True)
+    long_description_en = models.TextField(max_length=3000, blank=True)
     price = models.DecimalField(
         max_digits=10, decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
@@ -157,6 +166,7 @@ class Product(OrderedModel):
         blank=True, null=True, validators=[MaxValueValidator(5000)]
     )
     tags = models.JSONField(default=list, blank=True, validators=[validate_tags])
+    tags_en = models.JSONField(default=list, blank=True, validators=[validate_tags])
 
     class Meta(OrderedModel.Meta):
         verbose_name = "صنف"
@@ -203,6 +213,7 @@ class Product(OrderedModel):
 
 class Branch(OrderedModel):
     address = models.CharField(max_length=250, validators=[validate_non_blank])
+    address_en = models.CharField(max_length=250, blank=True)
     phone = models.CharField(max_length=20, validators=[validate_phone])
     map_url = models.URLField(
         max_length=500, blank=True, validators=[SafeURLValidator()]
@@ -253,6 +264,7 @@ class ProductOptionGroup(models.Model):
 
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="option_groups")
     name = models.CharField(max_length=80, validators=[validate_non_blank])
+    name_en = models.CharField(max_length=80, blank=True)
     min_select = models.PositiveSmallIntegerField(
         default=0, validators=[MaxValueValidator(10)], help_text="0 = اختياري، 1 = إجباري."
     )
@@ -284,6 +296,7 @@ class ProductOptionGroup(models.Model):
 class ProductOption(models.Model):
     group = models.ForeignKey(ProductOptionGroup, on_delete=models.CASCADE, related_name="options")
     name = models.CharField(max_length=80, validators=[validate_non_blank])
+    name_en = models.CharField(max_length=80, blank=True)
     price_delta = models.DecimalField(
         max_digits=10, decimal_places=2, default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
@@ -314,6 +327,7 @@ class DeliveryZone(models.Model):
     """Areas the restaurant delivers to, each with its own fee and travel time."""
 
     name = models.CharField(max_length=100, validators=[validate_non_blank])
+    name_en = models.CharField(max_length=100, blank=True)
     fee = models.DecimalField(
         max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))]
     )
@@ -358,6 +372,7 @@ class Coupon(models.Model):
         help_text="حروف إنجليزي وأرقام، مثال HAWY10. بيتحفظ كابيتال.",
     )
     description = models.CharField(max_length=120, blank=True)
+    description_en = models.CharField(max_length=120, blank=True)
     kind = models.CharField(max_length=8, choices=KIND_CHOICES, default="percent")
     value = models.DecimalField(
         max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],
@@ -690,6 +705,7 @@ class OrderItem(models.Model):
         related_name="order_items",
     )
     product_name = models.CharField(max_length=140)
+    product_name_en = models.CharField(max_length=140, blank=True)
     unit_price = models.DecimalField(
         max_digits=10, decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
@@ -697,7 +713,8 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(100)]
     )
-    # Snapshot of chosen options: [{"group": "الحجم", "name": "نص كيلو", "price_delta": "120.00"}].
+    # Snapshot of chosen options: [{"group": "الحجم", "name": "نص كيلو", "price_delta": "120.00"}],
+    # plus "group_en"/"name_en" when the dish has English names.
     # unit_price already includes the option deltas.
     options = models.JSONField(default=list, blank=True)
     line_total = models.DecimalField(

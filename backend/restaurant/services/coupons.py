@@ -8,8 +8,9 @@ from django.utils import timezone
 
 from ..models import Coupon, Order
 from ..validators import normalize_phone, quantize_money
+from ..i18n import lt, t
 
-INVALID = "الكود ده مش صحيح."
+INVALID = lt("الكود ده مش صحيح.", "This code isn't valid.")
 
 
 def normalize_code(value: str) -> str:
@@ -55,16 +56,16 @@ def coupon_error(
         return INVALID
     now = now or timezone.now()
     if coupon.starts_at and now < coupon.starts_at:
-        return "الكود ده لسه مبدأش."
+        return t("الكود ده لسه مبدأش.", "This code hasn't started yet.")
     if coupon.ends_at and now >= coupon.ends_at:
-        return "الكود ده انتهى."
+        return t("الكود ده انتهى.", "This code has expired.")
     if subtotal < coupon.min_subtotal:
-        return f"الكود ده محتاج طلب بـ {coupon.min_subtotal:.2f} {currency} على الأقل."
+        return t(f"الكود ده محتاج طلب بـ {coupon.min_subtotal:.2f} {currency} على الأقل.", f"This code needs an order of at least {coupon.min_subtotal:.2f} {currency}.")
     # Cancelled orders give their use back.
     if coupon.max_uses is not None and _uses(coupon) >= coupon.max_uses:
-        return "الكود ده خلص."
+        return t("الكود ده خلص.", "This code has been used up.")
     if phone and coupon.max_uses_per_phone is not None and _uses(coupon, phone) >= coupon.max_uses_per_phone:
-        return "استخدمت الكود ده قبل كده."
+        return t("استخدمت الكود ده قبل كده.", "You've already used this code.")
     return None
 
 

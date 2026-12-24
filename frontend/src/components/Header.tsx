@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Clock3, Flame, Languages, MapPin, Menu, Phone, Search, ShoppingBag, X } from 'lucide-react';
+import { Clock3, Flame, Languages, MapPin, Menu, Phone, Search, ShoppingBag, X } from 'lucide-react';
+import { ChevronEnd } from './DirectionalIcons';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -14,7 +15,7 @@ import styles from './Header.module.css';
 import { InstallCard } from './InstallCard';
 
 export function Header() {
-  const { t, language, toggleLanguage } = useLanguage();
+  const { t, language, toggleLanguage, pick } = useLanguage();
   const { itemCount, totals, addSignal } = useCart();
   // Replays the bump animation each time something is added (key change remounts the badge).
   const [bumping, setBumping] = useState(false);
@@ -80,17 +81,17 @@ export function Header() {
   };
   const hasPhone = isPhoneConfigured(settings.phone);
   const hasWhatsapp = isPhoneConfigured(settings.whatsapp);
-  const openingHours = formatOpeningHours(settings.opening_hours);
+  const openingHours = formatOpeningHours(settings.opening_hours, language);
 
   return (
     <header ref={headerRef} className={styles.header}>
       <div className={styles.utilityBar}>
         <div className={`container ${styles.utilityInner}`}>
-          {settings.status ? <StoreStatusBadge className={styles.status} /> : <span className={styles.fireNote}><Flame size={14} /> {language === 'ar' ? 'النار شغالة.. والطعم أحلى' : 'The grill is on'}</span>}
+          {settings.status ? <StoreStatusBadge className={styles.status} /> : <span className={styles.fireNote}><Flame size={14} /> {t('grillIsOn')}</span>}
           <div className={styles.utilityLinks}>
             {openingHours && <span><Clock3 size={14} /> {openingHours}</span>}
             {hasPhone && <a href={`tel:${settings.phone}`}><Phone size={14} /> <bdi>{settings.phone}</bdi></a>}
-            {hasWhatsapp && <a href={whatsappUrl(settings.whatsapp, 'السلام عليكم، نفسي أستفسر عن طلب.')} target="_blank" rel="noreferrer">{t('whatsapp')}</a>}
+            {hasWhatsapp && <a href={whatsappUrl(settings.whatsapp, t('headerWhatsappMessage'))} target="_blank" rel="noreferrer">{t('whatsapp')}</a>}
           </div>
         </div>
       </div>
@@ -99,12 +100,12 @@ export function Header() {
         <div className={`container ${styles.mainInner}`}>
           <button type="button" className={styles.mobileMenu} onClick={() => setDrawerOpen(true)} aria-label={t('menuLabel')} aria-expanded={drawerOpen}><Menu size={23} /></button>
           <Logo />
-          <nav className={styles.desktopNav} aria-label={language === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}>
+          <nav className={styles.desktopNav} aria-label={t('mainNavigation')}>
             {navItems.map((item) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => cx(styles.navLink, isActive && styles.active)}>{item.label}</NavLink>)}
           </nav>
           <div className={styles.actions}>
             <button type="button" className={styles.searchButton} onClick={openSearch} aria-label={t('searchOpen')}><Search size={20} /><span>{t('search')}</span><kbd>/</kbd></button>
-            <button type="button" className={styles.languageButton} onClick={toggleLanguage} aria-label={language === 'ar' ? 'Switch to English' : 'التبديل للعربية'}><Languages size={17} /><span>{t('language')}</span></button>
+            <button type="button" className={styles.languageButton} onClick={toggleLanguage} aria-label={t('switchLanguage')}><Languages size={17} /><span>{t('language')}</span></button>
             <Link to="/cart" className={cx(styles.cartButton, bumping && styles.bump)} aria-label={`${t('cart')} (${itemCount})`} data-testid="header-cart">
               <ShoppingBag size={21} />
               {itemCount > 0 && <span key={addSignal} className={styles.cartBadge}>{itemCount > 99 ? '99+' : itemCount}</span>}
@@ -130,16 +131,16 @@ export function Header() {
               <div className={styles.searchHeading}><h2 id="search-title">{searchTerm ? t('results') : t('popular')}</h2>{searchLoading && <span className="skeleton" style={{ width: 80, height: 12 }} />}</div>
               <div className={styles.searchResults}>
                 {(searchTerm ? searchResults : searchResults.slice(0, 5)).map((product) => (
-                  <button type="button" className={styles.searchResult} key={product.id} onClick={() => goToResult(product.name)}>
+                  <button type="button" className={styles.searchResult} key={product.id} onClick={() => goToResult(pick(product, 'name'))}>
                     <SmartImage src={product.image} alt="" />
-                    <span><strong>{product.name}</strong><small>{product.category_name}</small></span>
+                    <span><strong>{pick(product, 'name')}</strong><small>{pick(product, 'category_name')}</small></span>
                     <b>{formatPrice(product.price, settings.currency)}</b>
-                    <ChevronLeft size={18} />
+                    <ChevronEnd size={18} />
                   </button>
                 ))}
                 {!searchLoading && !searchResults.length && <p className="textMuted">{t('noResults')}</p>}
               </div>
-              {!searchTerm && <div className={styles.quickSearches}><span>{t('popularSearches')}</span>{['كebab', 'شيش طاووق', 'ساندويتش'].map((term) => <button type="button" key={term} onClick={() => setSearchTerm(term)}>{term}</button>)}</div>}
+              {!searchTerm && <div className={styles.quickSearches}><span>{t('popularSearches')}</span>{t('quickSearchTerms').split('|').map((term) => <button type="button" key={term} onClick={() => setSearchTerm(term)}>{term}</button>)}</div>}
             </div>
           </div>
         </div>
@@ -150,10 +151,10 @@ export function Header() {
           <div className={`${styles.drawer} ${styles.drawerOpen}`} ref={drawerRef} role="dialog" aria-modal="true" aria-label={t('menuLabel')}>
             <div className={styles.drawerTop}><Logo compact /><button type="button" className="iconButton" data-autofocus onClick={closeDrawer} aria-label={t('close')}><X size={24} /></button></div>
             <nav className={styles.drawerNav}>
-              {navItems.map((item, index) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => cx(styles.drawerLink, isActive && styles.active)}><span>0{index + 1}</span>{item.label}<ChevronLeft size={18} /></NavLink>)}
+              {navItems.map((item, index) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => cx(styles.drawerLink, isActive && styles.active)}><span>0{index + 1}</span>{item.label}<ChevronEnd size={18} /></NavLink>)}
             </nav>
             <div className={styles.drawerInfo}>
-              <p><MapPin size={17} /> {settings.address}</p>
+              <p><MapPin size={17} /> {pick(settings, 'address')}</p>
               {openingHours && <p><Clock3 size={17} /> {openingHours}</p>}
               {hasPhone && <a href={`tel:${settings.phone}`}><Phone size={17} /> <bdi>{settings.phone}</bdi></a>}
             </div>

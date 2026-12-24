@@ -10,7 +10,7 @@ import { Switch } from './Switch';
 import styles from './Dashboard.module.css';
 
 const COUPONS_KEY = ['manage', 'coupons'] as const;
-const emptyDraft = { code: '', kind: 'percent' as 'percent' | 'fixed', value: '', max_discount: '', min_subtotal: '', ends_on: '', max_uses: '', max_uses_per_phone: '1', description: '' };
+const emptyDraft = { code: '', kind: 'percent' as 'percent' | 'fixed', value: '', max_discount: '', min_subtotal: '', ends_on: '', max_uses: '', max_uses_per_phone: '1', description: '', description_en: '' };
 
 const nullable = (value: string) => (value.trim() === '' ? null : value.trim());
 // "Valid until" is a calendar day in Cairo: the code works through the end of that day.
@@ -54,6 +54,7 @@ export function DashboardCouponsPage() {
     create.mutate({
       code: draft.code.trim(),
       description: draft.description.trim(),
+      description_en: draft.description_en.trim(),
       kind: draft.kind,
       value: draft.value,
       max_discount: draft.kind === 'percent' ? nullable(draft.max_discount) : null,
@@ -119,6 +120,10 @@ export function DashboardCouponsPage() {
         <div className={`${styles.field} ${styles.couponWide}`}>
           <label className={styles.label} htmlFor="coupon-desc">وصف يظهر للعميل (اختياري)</label>
           <input id="coupon-desc" className={styles.input} value={draft.description} onChange={(e) => set('description', e.target.value)} maxLength={120} placeholder="خصم أول طلب" />
+        </div>
+        <div className={`${styles.field} ${styles.couponWide}`}>
+          <label className={styles.label} htmlFor="coupon-desc-en">الوصف بالإنجليزي (اختياري)</label>
+          <input id="coupon-desc-en" className={styles.input} dir="ltr" value={draft.description_en} onChange={(e) => set('description_en', e.target.value)} maxLength={120} placeholder="First order discount" />
         </div>
         <button type="submit" className={styles.saveBtn} disabled={create.isPending || !draft.code.trim() || !draft.value}><Plus size={17} /><span>إنشاء الكوبون</span></button>
       </form>

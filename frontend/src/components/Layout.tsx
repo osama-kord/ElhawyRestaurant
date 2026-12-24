@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { ChevronLeft, Home, MessageCircle, ShoppingBag } from 'lucide-react';
+import { Home, MessageCircle, ShoppingBag } from 'lucide-react';
+import { ChevronEnd } from './DirectionalIcons';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../hooks/useApi';
@@ -25,7 +26,7 @@ function Breadcrumb() {
   return (
     <nav className={`container ${styles.breadcrumb}`} aria-label={t('breadcrumbs')}>
       <Link to="/"><Home size={14} />{t('home')}</Link>
-      <ChevronLeft size={14} />
+      <ChevronEnd size={14} />
       <span aria-current="page">{current}</span>
     </nav>
   );
@@ -38,7 +39,7 @@ function FloatingWhatsapp() {
   if (table) return <TableService />; // at a table the waiter is nearer than WhatsApp
   if (!isPhoneConfigured(settings.whatsapp)) return null;
   return (
-    <a className={styles.whatsapp} href={whatsappUrl(settings.whatsapp, 'السلام عليكم، نفسي أطلب من مطعم الحاوي.')} target="_blank" rel="noreferrer" aria-label={t('whatsapp')}>
+    <a className={styles.whatsapp} href={whatsappUrl(settings.whatsapp, t('orderWhatsappMessage'))} target="_blank" rel="noreferrer" aria-label={t('whatsapp')}>
       <MessageCircle size={27} fill="currentColor" />
       <span>{t('whatsapp')}</span>
     </a>

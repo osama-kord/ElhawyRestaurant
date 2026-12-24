@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from restaurant.demo_english import fill_english
 from restaurant.models import (
     Branch,
     Category,
@@ -184,6 +185,7 @@ class Command(BaseCommand):
                     minimum_order=Decimal(data["minimum_order"]) if data.get("minimum_order") else None,
                 )
 
+        fill_english()
         self.stdout.write(self.style.SUCCESS(
             "تم تجهيز محتوى الحاوي: "
             f"{counts['settings']} إعدادات جديدة، "

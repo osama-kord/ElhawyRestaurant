@@ -13,7 +13,7 @@ import { dishUrl, shareLink } from '../lib/share';
 import styles from './ProductDetailModal.module.css';
 
 export function ProductDetailModal({ product, onClose }: { product: Product; onClose: () => void }) {
-  const { t, language } = useLanguage();
+  const { t, language, pick, pickList } = useLanguage();
   const { addItem } = useCart();
   const { toast } = useToast();
   const { data: settings } = useSettings();
@@ -44,7 +44,7 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
   }, [groups, defaultSelection]);
 
   const errors = optionSelectionErrors(groups, selected, language);
-  const chosen: SelectedOption[] = groups.flatMap((group) => group.options.filter((option) => selected.includes(option.id)).map((option) => ({ id: option.id, group_id: group.id, group: group.name, name: option.name, price_delta: option.price_delta })));
+  const chosen: SelectedOption[] = groups.flatMap((group) => group.options.filter((option) => selected.includes(option.id)).map((option) => ({ id: option.id, group_id: group.id, group: group.name, group_en: group.name_en, name: option.name, name_en: option.name_en, price_delta: option.price_delta })));
   const lineTotal = (Number(current.price) + optionsTotal(chosen)) * quantity;
   const toggle = (group: ProductOptionGroup, optionId: number) => {
     setSelected((currentIds) => {
@@ -57,12 +57,12 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
   };
   const share = async () => {
     const result = await shareLink({
-      title: current.name,
-      text: language === 'ar' ? `جرّب ${current.name} من ${settings.name}` : `Try ${current.name} from ${settings.name}`,
+      title: pick(current, 'name'),
+      text: t('shareDishText', { dish: pick(current, 'name'), restaurant: pick(settings, 'name') }),
       url: dishUrl(current.slug),
     });
-    if (result === 'copied') toast(language === 'ar' ? 'اتنسخ لينك الطبق' : 'Dish link copied');
-    else if (result === 'failed') toast(language === 'ar' ? 'مقدرناش ننسخ اللينك' : 'Could not copy the link', 'error');
+    if (result === 'copied') toast(t('dishLinkCopied'));
+    else if (result === 'failed') toast(t('linkCopyFailed'), 'error');
   };
   const add = () => {
     if (Object.keys(errors).length) {
@@ -79,7 +79,7 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
       <div className={styles.modal} ref={ref} role="dialog" aria-modal="true" aria-labelledby="product-dialog-title">
         <button type="button" className={styles.close} data-autofocus onClick={onClose} aria-label={t('close')}><X size={22} /></button>
         <div className={styles.visual}>
-          <SmartImage src={current.image} alt={current.name} loading="eager" />
+          <SmartImage src={current.image} alt={pick(current, 'name')} loading="eager" />
           <div className={styles.visualBadges}>
             {current.is_popular && <span><Flame size={14} />{t('popular')}</span>}
             {current.old_price && <span className={styles.offerBadge}>{t('special')}</span>}
@@ -89,17 +89,17 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
         <div className={styles.content}>
           <div className={styles.titleRow}>
             <div>
-              <span className={styles.category}>{current.category_name}</span>
-              <h2 id="product-dialog-title">{current.name}</h2>
+              <span className={styles.category}>{pick(current, 'category_name')}</span>
+              <h2 id="product-dialog-title">{pick(current, 'name')}</h2>
             </div>
-            <button type="button" className={styles.share} onClick={share} aria-label={language === 'ar' ? `شارك ${current.name}` : `Share ${current.name}`}><Share2 size={18} /></button>
+            <button type="button" className={styles.share} onClick={share} aria-label={t('shareDish', { dish: pick(current, 'name') })}><Share2 size={18} /></button>
           </div>
           <div className={styles.meta}>
             <span><Clock3 size={16} />{current.preparation_minutes} {t('minutes')}</span>
             {current.calories != null && <span><Leaf size={16} />{current.calories} {t('calories')}</span>}
           </div>
-          <p className={styles.description}>{current.long_description || current.description}</p>
-          {current.tags?.length > 0 && <div className={styles.tags}>{current.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+          <p className={styles.description}>{pick(current, 'long_description') || pick(current, 'description')}</p>
+          {pickList(current, 'tags').length > 0 && <div className={styles.tags}>{pickList(current, 'tags').map((tag) => <span key={tag}>{tag}</span>)}</div>}
           <div className={styles.priceRow}>
             <div className={styles.prices}><span className="price">{formatPrice(current.price, settings.currency)}</span>{current.old_price && <span className="oldPrice">{formatPrice(current.old_price, settings.currency)}</span>}</div>
             {current.old_price && <span className="chip chipOlive">{t('saved')} {formatPrice(Number(current.old_price) - Number(current.price), settings.currency)}</span>}
@@ -110,7 +110,7 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
             return (
               <fieldset key={group.id} className={cx(styles.optionGroup, showErrors && errors[group.id] && styles.optionGroupError)} data-group={group.id}>
                 <legend>
-                  <strong>{group.name}</strong>
+                  <strong>{pick(group, 'name')}</strong>
                   <span className={group.min_select > 0 ? styles.requiredTag : styles.optionalTag}>
                     {group.min_select > 0 ? t('requiredChoice') : t('optionalChoice')}{!single && ` · ${t('pickUpTo')} ${group.max_select}`}
                   </span>
@@ -124,7 +124,7 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
                       <label key={option.id} className={cx(styles.option, checked && styles.optionChecked, !option.is_available && styles.optionOff)}>
                         <input type={single ? 'radio' : 'checkbox'} name={`group-${group.id}`} checked={checked} disabled={blocked} onChange={() => toggle(group, option.id)} />
                         <span className={single ? styles.radioMark : styles.checkMark}>{checked && <Check size={12} strokeWidth={3} />}</span>
-                        <span className={styles.optionName}>{option.name}{!option.is_available && <small> — {t('unavailable')}</small>}</span>
+                        <span className={styles.optionName}>{pick(option, 'name')}{!option.is_available && <small> — {t('unavailable')}</small>}</span>
                         {Number(option.price_delta) > 0 && <span className={styles.optionPrice}>+{formatPrice(option.price_delta, settings.currency)}</span>}
                       </label>
                     );
@@ -134,7 +134,7 @@ export function ProductDetailModal({ product, onClose }: { product: Product; onC
             );
           })}
           <div className={styles.noteField}>
-            <label htmlFor="product-note">{t('localNote')} <small>({language === 'ar' ? 'اختياري' : 'optional'})</small></label>
+            <label htmlFor="product-note">{t('localNote')} <small>({t('optionalLower')})</small></label>
             <textarea id="product-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={160} placeholder={t('notesPlaceholder')} />
             <p><Info size={14} />{t('localNoteHint')}</p>
           </div>

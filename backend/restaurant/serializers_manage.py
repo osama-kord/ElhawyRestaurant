@@ -23,9 +23,10 @@ class ManageSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = RestaurantSettings
         fields = [
-            "id", "name", "tagline", "phone", "whatsapp", "address",
-            "opening_hours", "delivery_fee", "minimum_order", "currency",
+            "id", "name", "name_en", "tagline", "tagline_en", "phone", "whatsapp", "address",
+            "address_en", "opening_hours", "delivery_fee", "minimum_order", "currency",
             "opens_at", "closes_at", "closed_days", "is_accepting_orders", "pause_message",
+            "pause_message_en",
             "status",
         ]
         read_only_fields = ["id"]
@@ -49,13 +50,13 @@ class ManageSettingsSerializer(serializers.ModelSerializer):
 class ManageBranchSerializer(serializers.ModelSerializer):
     class Meta:
         model = Branch
-        fields = ["id", "name", "slug", "address", "phone", "is_active", "order"]
+        fields = ["id", "name", "name_en", "slug", "address", "address_en", "phone", "is_active", "order"]
 
 
 class ManageBranchUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Branch
-        fields = ["name", "address", "phone", "is_active", "order"]
+        fields = ["name", "name_en", "address", "address_en", "phone", "is_active", "order"]
 
 class ManageDeliveryZoneSerializer(serializers.ModelSerializer):
     order_count = serializers.IntegerField(source="orders.count", read_only=True)
@@ -63,7 +64,7 @@ class ManageDeliveryZoneSerializer(serializers.ModelSerializer):
     class Meta:
         model = DeliveryZone
         fields = [
-            "id", "name", "fee", "minimum_order", "extra_minutes", "is_active", "order",
+            "id", "name", "name_en", "fee", "minimum_order", "extra_minutes", "is_active", "order",
             "order_count",
         ]
 
@@ -87,7 +88,7 @@ class ManageCouponSerializer(serializers.ModelSerializer):
     class Meta:
         model = Coupon
         fields = [
-            "id", "code", "description", "kind", "value", "max_discount", "min_subtotal",
+            "id", "code", "description", "description_en", "kind", "value", "max_discount", "min_subtotal",
             "starts_at", "ends_at", "max_uses", "max_uses_per_phone", "is_active",
             "created_at", "uses_count", "discount_total",
         ]

@@ -7,6 +7,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
+from .i18n import is_english
+
 
 _CODE_MESSAGES = {
     "required": "هذا الحقل مطلوب.",
@@ -32,6 +34,38 @@ _EXACT_MESSAGES = {
     "You do not have permission to perform this action.": "ليس لديك إذن لتنفيذ هذا الإجراء.",
     "Authentication credentials were not provided.": "يلزم تسجيل الدخول لتنفيذ هذا الإجراء.",
 }
+
+
+# English requests from the public site: DRF's own messages are already English, so only a
+# leftover Arabic message (one with no English copy yet) is swapped for a generic one.
+_CODE_MESSAGES_EN = {
+    "required": "This field is required.",
+    "null": "This field may not be empty.",
+    "blank": "This field may not be blank.",
+    "invalid": "The value entered is not valid.",
+    "invalid_choice": "Choose one of the available options.",
+    "max_length": "The value is too long.",
+    "min_length": "The value is too short.",
+    "max_value": "The value is too large.",
+    "min_value": "The value is too small.",
+}
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= character <= "\u06ff" for character in text)
+
+
+def _localize_en(value):
+    if isinstance(value, dict):
+        return {key: _localize_en(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_localize_en(item) for item in value]
+    text = str(value)
+    code = getattr(value, "code", None)
+    # Arabic-only text; an English sentence quoting an Arabic dish name is kept.
+    if _has_arabic(text) and not re.search("[A-Za-z]", text) and code in _CODE_MESSAGES_EN:
+        return _CODE_MESSAGES_EN[code]
+    return text
 
 
 def _localize(value):
@@ -70,6 +104,11 @@ def api_exception_handler(exc, context):
         response.data = {
             "detail": "تم إرسال طلبات كثيرة في وقت قصير." + suffix
         }
+        if is_english():
+            suffix = f" Please try again in {wait} seconds." if wait else " Please try again later."
+            response.data = {"detail": "Too many requests in a short time." + suffix}
+    elif is_english():
+        response.data = _localize_en(response.data)
     else:
         response.data = _localize(response.data)
     return response

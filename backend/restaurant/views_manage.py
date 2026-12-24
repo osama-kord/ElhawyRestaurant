@@ -59,7 +59,7 @@ class ManagerAuthMixin(ManageAuthMixin):
 
 # What a cashier may change without a manager.
 CASHIER_PRODUCT_FIELDS = {"is_available"}
-CASHIER_SETTINGS_FIELDS = {"is_accepting_orders", "pause_message"}
+CASHIER_SETTINGS_FIELDS = {"is_accepting_orders", "pause_message", "pause_message_en"}
 
 
 def _cashier_blocked(request, allowed: set[str]) -> Response | None:
@@ -159,7 +159,7 @@ class ManageSettingsView(ManageAuthMixin, APIView):
         serializer.save()
         changes = diff(before, snapshot(instance, fields))
         if changes:
-            if set(changes) <= {"is_accepting_orders", "pause_message"} and "is_accepting_orders" in changes:
+            if set(changes) <= CASHIER_SETTINGS_FIELDS and "is_accepting_orders" in changes:
                 summary = "رجوع استقبال الطلبات" if instance.is_accepting_orders else "إيقاف استقبال الطلبات مؤقتًا"
                 if not instance.is_accepting_orders and instance.pause_message:
                     summary += f": «{instance.pause_message[:80]}»"

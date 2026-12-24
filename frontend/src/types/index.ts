@@ -10,10 +10,13 @@ export type OpeningHours = string | Record<string, string>;
 export interface Settings {
   id: number;
   name: string;
+  name_en?: string;
   tagline: string;
+  tagline_en?: string;
   phone: string;
   whatsapp: string;
   address: string;
+  address_en?: string;
   opening_hours: OpeningHours;
   delivery_fee: number | string;
   minimum_order: number | string;
@@ -26,6 +29,7 @@ export interface Settings {
   has_delivery_zones?: boolean;
   is_accepting_orders?: boolean;
   pause_message?: string;
+  pause_message_en?: string;
   status?: StoreStatus;
 }
 
@@ -35,11 +39,13 @@ export interface StoreStatus {
   closes_at: string | null;
   next_open_at: string | null;
   message: string;
+  message_en?: string;
 }
 
 export interface ProductOption {
   id: number;
   name: string;
+  name_en?: string;
   price_delta: number | string;
   is_available: boolean;
 }
@@ -47,6 +53,7 @@ export interface ProductOption {
 export interface ProductOptionGroup {
   id: number;
   name: string;
+  name_en?: string;
   min_select: number;
   max_select: number;
   options: ProductOption[];
@@ -57,13 +64,16 @@ export interface SelectedOption {
   id: number;
   group_id: number;
   group: string;
+  group_en?: string;
   name: string;
+  name_en?: string;
   price_delta: number | string;
 }
 
 export interface DeliveryZone {
   id: number;
   name: string;
+  name_en?: string;
   fee: number | string;
   minimum_order: number | string | null;
   extra_minutes: number;
@@ -72,8 +82,10 @@ export interface DeliveryZone {
 export interface Category {
   id: number;
   name: string;
+  name_en?: string;
   slug: string;
   description: string;
+  description_en?: string;
   image: string | null;
   icon: string | null;
   order: number;
@@ -85,11 +97,15 @@ export interface Product {
   id: number;
   category: number;
   category_name: string;
+  category_name_en?: string;
   category_slug?: string;
   name: string;
+  name_en?: string;
   slug: string;
   description: string;
+  description_en?: string;
   long_description: string;
+  long_description_en?: string;
   price: number | string;
   old_price: number | string | null;
   image: string | null;
@@ -99,6 +115,7 @@ export interface Product {
   preparation_minutes: number;
   calories: number | null;
   tags: string[];
+  tags_en?: string[];
   order: number;
   option_groups?: ProductOptionGroup[];
 }
@@ -106,8 +123,10 @@ export interface Product {
 export interface Branch {
   id: number;
   name: string;
+  name_en?: string;
   slug: string;
   address: string;
+  address_en?: string;
   phone: string;
   map_url: string;
   latitude: number | string | null;
@@ -152,6 +171,7 @@ export interface OrderPayload {
 export interface AppliedCoupon {
   code: string;
   description: string;
+  description_en?: string;
   kind: 'percent' | 'fixed';
   value: string;
   max_discount: string | null;
@@ -163,6 +183,7 @@ export interface ManageCoupon {
   id: number;
   code: string;
   description: string;
+  description_en?: string;
   kind: 'percent' | 'fixed';
   value: string;
   max_discount: string | null;
@@ -183,7 +204,8 @@ export interface OrderItem {
   id: number;
   product: number | null;
   product_name: string;
-  options?: Array<{ id?: number; group: string; name: string; price_delta: number | string }>;
+  product_name_en?: string;
+  options?: Array<{ id?: number; group: string; group_en?: string; name: string; name_en?: string; price_delta: number | string }>;
   unit_price: number | string;
   quantity: number;
   line_total: number | string;
@@ -217,6 +239,7 @@ export interface OrderResponse {
   discount?: number | string;
   coupon_code?: string;
   branch_name?: string | null;
+  branch_name_en?: string | null;
   customer_name?: string;
   phone?: string;
   items: OrderItem[];
@@ -263,17 +286,20 @@ export interface ManageCategory extends Category {
   product_count: number;
 }
 
-export type ManageCategoryInput = Partial<Pick<ManageCategory, 'name' | 'description' | 'is_active' | 'order' | 'slug'>>;
+export type ManageCategoryInput = Partial<Pick<ManageCategory, 'name' | 'name_en' | 'description' | 'description_en' | 'is_active' | 'order' | 'slug'>>;
 
-export interface MenuOptionInput { id?: number; name: string; price_delta: string | number; is_available: boolean }
-export interface MenuOptionGroupInput { id?: number; name: string; min_select: number; max_select: number; options: MenuOptionInput[] }
+export interface MenuOptionInput { id?: number; name: string; name_en?: string; price_delta: string | number; is_available: boolean }
+export interface MenuOptionGroupInput { id?: number; name: string; name_en?: string; min_select: number; max_select: number; options: MenuOptionInput[] }
 
 export interface ManageProductInput {
   category?: number;
   name?: string;
+  name_en?: string;
   slug?: string;
   description?: string;
+  description_en?: string;
   long_description?: string;
+  long_description_en?: string;
   price?: string | number;
   old_price?: string | number | null;
   is_active?: boolean;
@@ -283,6 +309,7 @@ export interface ManageProductInput {
   preparation_minutes?: number;
   calories?: number | null;
   tags?: string[];
+  tags_en?: string[];
   option_groups?: MenuOptionGroupInput[];
 }
 
@@ -344,10 +371,13 @@ export interface ManageProductPatch {
 
 export interface ManageSettingsPatch {
   name?: string;
+  name_en?: string;
   tagline?: string;
+  tagline_en?: string;
   phone?: string;
   whatsapp?: string;
   address?: string;
+  address_en?: string;
   delivery_fee?: number | string;
   minimum_order?: number | string;
   opening_hours?: OpeningHours;
@@ -357,11 +387,14 @@ export interface ManageSettingsPatch {
   closed_days?: number[];
   is_accepting_orders?: boolean;
   pause_message?: string;
+  pause_message_en?: string;
 }
 
 export interface ManageBranchPatch {
   name?: string;
+  name_en?: string;
   address?: string;
+  address_en?: string;
   phone?: string;
   is_active?: boolean;
   order?: number;
@@ -390,6 +423,7 @@ export interface ManageDeliveryZone extends DeliveryZone {
 
 export interface ManageDeliveryZoneInput {
   name: string;
+  name_en?: string;
   fee: string;
   minimum_order: string | null;
   extra_minutes: number;

@@ -33,7 +33,7 @@ class TableBase(KitchenBase):
 class DineInOrderTests(TableBase):
     def test_scanned_code_shows_the_table_and_branch(self):
         response = self.client.get(f"/api/tables/{self.table.token}/")
-        self.assertEqual(response.data, {"token": self.table.token, "label": "5", "branch": self.branch.pk, "branch_name": self.branch.name})
+        self.assertEqual(response.data, {"token": self.table.token, "label": "5", "branch": self.branch.pk, "branch_name": self.branch.name, "branch_name_en": self.branch.name_en})
         self.assertEqual(self.client.get("/api/tables/not-a-real-code/").status_code, 404)
         self.table.is_active = False
         self.table.save()

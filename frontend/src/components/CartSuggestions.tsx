@@ -8,8 +8,7 @@ import styles from './CartSuggestions.module.css';
 
 /** "Anything else?" row in the cart: one-tap drinks and sides the order is missing. */
 export function CartSuggestions() {
-  const { language } = useLanguage();
-  const ar = language === 'ar';
+  const { t, pick } = useLanguage();
   const { items, addItem } = useCart();
   const { data: products } = useProducts();
   const { data: settings } = useSettings();
@@ -17,16 +16,16 @@ export function CartSuggestions() {
   if (!items.length || !suggestions.length) return null;
   return (
     <section className={styles.wrap} aria-labelledby="cart-suggestions-title">
-      <h3 id="cart-suggestions-title"><Sparkles size={17} />{ar ? 'ناقصك حاجة؟' : 'Anything else?'}</h3>
+      <h3 id="cart-suggestions-title"><Sparkles size={17} />{t('suggestionsTitle')}</h3>
       <div className={styles.list}>
         {suggestions.map((product) => (
           <article key={product.id} className={styles.item}>
             <SmartImage src={product.image} alt="" />
             <div>
-              <strong>{product.name}</strong>
+              <strong>{pick(product, 'name')}</strong>
               <span>{formatPrice(product.price, settings.currency)}</span>
             </div>
-            <button type="button" onClick={() => addItem(product)} aria-label={`${ar ? 'أضف' : 'Add'}: ${product.name}`}><Plus size={18} /></button>
+            <button type="button" onClick={() => addItem(product)} aria-label={t('addNamed', { name: pick(product, 'name') })}><Plus size={18} /></button>
           </article>
         ))}
       </div>

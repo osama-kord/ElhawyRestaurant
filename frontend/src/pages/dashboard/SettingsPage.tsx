@@ -9,9 +9,11 @@ import styles from './Dashboard.module.css';
 
 interface SettingsForm {
   name: string;
+  name_en: string;
   phone: string;
   whatsapp: string;
   address: string;
+  address_en: string;
   delivery_fee: string;
   minimum_order: string;
   opens_at: string;
@@ -19,11 +21,12 @@ interface SettingsForm {
   closed_days: number[];
   is_accepting_orders: boolean;
   pause_message: string;
+  pause_message_en: string;
 }
 
 const emptyForm: SettingsForm = {
-  name: '', phone: '', whatsapp: '', address: '', delivery_fee: '', minimum_order: '',
-  opens_at: '12:00', closes_at: '02:00', closed_days: [], is_accepting_orders: true, pause_message: '',
+  name: '', name_en: '', phone: '', whatsapp: '', address: '', address_en: '', delivery_fee: '', minimum_order: '',
+  opens_at: '12:00', closes_at: '02:00', closed_days: [], is_accepting_orders: true, pause_message: '', pause_message_en: '',
 };
 
 // Backend weekday numbers: 0 = Monday … 6 = Sunday. Listed in the Egyptian week order.
@@ -44,9 +47,11 @@ export function DashboardSettingsPage() {
     if (!query.data) return;
     setForm({
       name: query.data.name,
+      name_en: query.data.name_en ?? '',
       phone: query.data.phone,
       whatsapp: query.data.whatsapp,
       address: query.data.address,
+      address_en: query.data.address_en ?? '',
       delivery_fee: String(query.data.delivery_fee),
       minimum_order: String(query.data.minimum_order),
       opens_at: (query.data.opens_at ?? '12:00').slice(0, 5),
@@ -54,15 +59,18 @@ export function DashboardSettingsPage() {
       closed_days: query.data.closed_days ?? [],
       is_accepting_orders: query.data.is_accepting_orders !== false,
       pause_message: query.data.pause_message ?? '',
+      pause_message_en: query.data.pause_message_en ?? '',
     });
   }, [query.data]);
 
   const save = useMutation({
     mutationFn: () => api.manageSettingsPatch({
       name: form.name.trim(),
+      name_en: form.name_en.trim(),
       phone: form.phone.trim(),
       whatsapp: form.whatsapp.trim(),
       address: form.address.trim(),
+      address_en: form.address_en.trim(),
       delivery_fee: form.delivery_fee,
       minimum_order: form.minimum_order,
       opens_at: form.opens_at,
@@ -70,6 +78,7 @@ export function DashboardSettingsPage() {
       closed_days: form.closed_days,
       is_accepting_orders: form.is_accepting_orders,
       pause_message: form.pause_message.trim(),
+      pause_message_en: form.pause_message_en.trim(),
     }),
     onSuccess: () => {
       toast('تم حفظ إعدادات المطعم.');
@@ -114,6 +123,10 @@ export function DashboardSettingsPage() {
               <input id="settings-name" className={styles.input} value={form.name} onChange={setField('name')} required />
             </div>
             <div className={styles.field}>
+              <label className={styles.label} htmlFor="settings-name-en">اسم المطعم بالإنجليزي</label>
+              <input id="settings-name-en" className={styles.input} dir="ltr" value={form.name_en} onChange={setField('name_en')} placeholder="Elhawy Grill" />
+            </div>
+            <div className={styles.field}>
               <label className={styles.label} htmlFor="settings-phone">رقم الهاتف</label>
               <input id="settings-phone" className={styles.input} value={form.phone} onChange={setField('phone')} required />
             </div>
@@ -132,6 +145,10 @@ export function DashboardSettingsPage() {
             <div className={`${styles.field} ${styles.fieldWide}`}>
               <label className={styles.label} htmlFor="settings-address">العنوان</label>
               <input id="settings-address" className={styles.input} value={form.address} onChange={setField('address')} />
+            </div>
+            <div className={`${styles.field} ${styles.fieldWide}`}>
+              <label className={styles.label} htmlFor="settings-address-en">العنوان بالإنجليزي</label>
+              <input id="settings-address-en" className={styles.input} dir="ltr" value={form.address_en} onChange={setField('address_en')} />
             </div>
           </div>
 
@@ -175,6 +192,12 @@ export function DashboardSettingsPage() {
               <div className={styles.field}>
                 <label className={styles.label} htmlFor="settings-pause">رسالة للعملاء (اختياري)</label>
                 <input id="settings-pause" className={styles.input} value={form.pause_message} onChange={setField('pause_message')} maxLength={160} placeholder="المطبخ عليه ضغط كبير دلوقتي…" />
+              </div>
+            )}
+            {!form.is_accepting_orders && (
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="settings-pause-en">الرسالة بالإنجليزي (اختياري)</label>
+                <input id="settings-pause-en" className={styles.input} dir="ltr" value={form.pause_message_en} onChange={setField('pause_message_en')} maxLength={160} placeholder="The kitchen is very busy right now…" />
               </div>
             )}
           </fieldset>

@@ -36,6 +36,7 @@ from .serializers import (
 from .services.hours import hours_status
 from .services.paymob import PaymobError, create_checkout, process_webhook
 from .services.whatsapp import enqueue_order_notifications
+from .i18n import t
 
 
 class PublicReadThrottle(ScopedRateThrottle):
@@ -102,7 +103,7 @@ class CategoryListView(PublicCacheMixin, generics.ListAPIView):
 
 @extend_schema(parameters=[
     OpenApiParameter("category", str, description="Category slug"),
-    OpenApiParameter("search", str, description="Search name, description and tags"),
+    OpenApiParameter("search", str, description="Search name, description and tags (Arabic and English)"),
     OpenApiParameter("featured", bool),
     OpenApiParameter("popular", bool),
     OpenApiParameter("available", bool),
@@ -132,7 +133,8 @@ class ProductListView(PublicCacheMixin, generics.ListAPIView):
         if search:
             # Cast JSON to text so tag search works on both SQLite and PostgreSQL.
             queryset = queryset.annotate(
-                tags_text=Cast("tags", output_field=TextField())
+                tags_text=Cast("tags", output_field=TextField()),
+                tags_en_text=Cast("tags_en", output_field=TextField()),
             )
             queryset = queryset.filter(
                 Q(name__icontains=search)
@@ -140,6 +142,10 @@ class ProductListView(PublicCacheMixin, generics.ListAPIView):
                 | Q(long_description__icontains=search)
                 | Q(tags_text__icontains=search)
                 | Q(tags_text__icontains=json.dumps(search, ensure_ascii=True)[1:-1])
+                # The English copies, so a customer on the English site finds "kebab" too.
+                | Q(name_en__icontains=search)
+                | Q(description_en__icontains=search)
+                | Q(tags_en_text__icontains=search)
             )
 
         for field, parameter in (
@@ -157,7 +163,7 @@ class ProductListView(PublicCacheMixin, generics.ListAPIView):
                 queryset = queryset.filter(**{field: False})
             else:
                 raise ValidationError({
-                    parameter: "استخدم true أو false لهذا المرشح."
+                    parameter: t("استخدم true أو false لهذا المرشح.", "Use true or false for this filter.")
                 })
         return queryset
 
@@ -244,7 +250,7 @@ class OrderCreateView(generics.GenericAPIView):
     def post(self, request, *args, **kwargs):
         key = request.headers.get("Idempotency-Key", "").strip()
         if key and not IDEMPOTENCY_KEY_RE.match(key):
-            raise ValidationError({"idempotency_key": "مفتاح منع التكرار غير صالح."})
+            raise ValidationError({"idempotency_key": t("مفتاح منع التكرار غير صالح.", "The idempotency key is not valid.")})
         if key:
             existing = _order_queryset().filter(idempotency_key=key).first()
             if existing:
@@ -253,7 +259,7 @@ class OrderCreateView(generics.GenericAPIView):
         status_now = hours_status(RestaurantSettings.get_solo())
         if not status_now.accepting_orders:
             return Response(
-                {"detail": status_now.message, "code": "restaurant_closed", "status": status_now.as_dict()},
+                {"detail": t(status_now.message, status_now.message_en), "code": "restaurant_closed", "status": status_now.as_dict()},
                 status=status.HTTP_409_CONFLICT,
             )
 

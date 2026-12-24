@@ -31,7 +31,7 @@ class OptionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProductOption
-        fields = ["id", "name", "price_delta", "is_available"]
+        fields = ["id", "name", "name_en", "price_delta", "is_available"]
 
 
 class OptionGroupSerializer(serializers.ModelSerializer):
@@ -40,7 +40,7 @@ class OptionGroupSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProductOptionGroup
-        fields = ["id", "name", "min_select", "max_select", "options"]
+        fields = ["id", "name", "name_en", "min_select", "max_select", "options"]
 
     def validate(self, attrs):
         name = attrs.get("name", "").strip()
@@ -66,15 +66,18 @@ class ManageMenuProductSerializer(serializers.ModelSerializer):
     option_groups = OptionGroupSerializer(many=True, required=False)
     tags = serializers.ListField(child=serializers.CharField(max_length=40, allow_blank=True, trim_whitespace=True),
                                  required=False, max_length=40)
+    tags_en = serializers.ListField(child=serializers.CharField(max_length=40, allow_blank=True, trim_whitespace=True),
+                                    required=False, max_length=40)
     price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"),
                                      error_messages={"min_value": "السعر لازم يكون أكبر من صفر."})
 
     class Meta:
         model = Product
         fields = [
-            "id", "category", "category_name", "name", "slug", "description", "long_description",
+            "id", "category", "category_name", "name", "name_en", "slug", "description",
+            "description_en", "long_description", "long_description_en",
             "price", "old_price", "image", "is_active", "is_available", "is_featured", "is_popular",
-            "preparation_minutes", "calories", "tags", "order", "option_groups",
+            "preparation_minutes", "calories", "tags", "tags_en", "order", "option_groups",
         ]
         read_only_fields = ["id"]
 
@@ -91,6 +94,8 @@ class ManageMenuProductSerializer(serializers.ModelSerializer):
         if len(cleaned) > 20:
             raise serializers.ValidationError("أقصى حاجة 20 وسم.")
         return cleaned
+
+    validate_tags_en = validate_tags
 
     def validate(self, attrs):
         price = attrs.get("price", getattr(self.instance, "price", None))
@@ -161,7 +166,10 @@ class ManageCategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ["id", "name", "slug", "description", "image", "icon", "order", "is_active", "product_count"]
+        fields = [
+            "id", "name", "name_en", "slug", "description", "description_en", "image", "icon",
+            "order", "is_active", "product_count",
+        ]
         read_only_fields = ["id"]
 
     def get_image(self, obj) -> str | None:

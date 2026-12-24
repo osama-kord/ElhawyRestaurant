@@ -62,7 +62,7 @@ describe('dashboard delivery zones', () => {
     fireEvent.change(screen.getByLabelText('حد أدنى'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: 'إضافة' }));
     await waitFor(() => expect(calls('POST')).toHaveLength(1));
-    expect(calls('POST')[0].body).toEqual({ name: 'المعادي', fee: '40', minimum_order: '200', extra_minutes: 0, is_active: true });
+    expect(calls('POST')[0].body).toEqual({ name: 'المعادي', name_en: '', fee: '40', minimum_order: '200', extra_minutes: 0, is_active: true });
     expect(await screen.findByDisplayValue('المعادي')).toBeInTheDocument();
 
     const fee = screen.getByLabelText('رسوم توصيل مدينة نصر');

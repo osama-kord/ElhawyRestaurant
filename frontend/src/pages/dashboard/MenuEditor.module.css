@@ -61,12 +61,14 @@ textarea.input { resize: vertical; }
 .groupsHead h3 { font-size: 1rem; font-weight: 800; }
 .group { display: flex; flex-direction: column; gap: .6rem; min-width: 0; margin: 0; padding: .9rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 .groupTop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: .5rem; align-items: center; }
+.groupTop .groupEn { grid-column: 1; grid-row: 2; }
 .rowTools { display: flex; gap: .3rem; }
 .limits { display: flex; flex-wrap: wrap; gap: .75rem; font-size: .8rem; font-weight: 700; }
 .limits label { display: flex; align-items: center; gap: .4rem; }
 .limits .input { width: 4.5rem; padding: .45rem .6rem; }
 .options { display: flex; flex-direction: column; gap: .45rem; margin: 0; padding: 0; list-style: none; }
 .option { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem auto auto; gap: .5rem; align-items: center; }
+.option .optionEn { grid-column: 1; grid-row: 2; }
 .delta { position: relative; display: flex; align-items: center; }
 .delta span { position: absolute; inset-inline-end: .6rem; color: var(--muted); font-size: .7rem; font-weight: 800; pointer-events: none; }
 .delta .input { padding-inline-end: 2.6rem; }
@@ -113,6 +115,7 @@ textarea.input { resize: vertical; }
   .grid, .flags { grid-template-columns: minmax(0, 1fr); }
   .groupTop { grid-template-columns: minmax(0, 1fr) auto; }
   .groupTop select { grid-column: 1 / -1; grid-row: 2; }
+  .groupTop .groupEn { grid-column: 1 / -1; grid-row: 3; }
   .body { padding: 1rem .85rem; }
   .group { padding: .75rem .6rem; }
   .option { grid-template-columns: minmax(0, 1fr) 5.6rem auto auto; gap: .35rem; }

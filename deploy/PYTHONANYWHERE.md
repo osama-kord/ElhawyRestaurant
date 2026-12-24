@@ -50,6 +50,8 @@ cd ~/ElhawyRestaurant/backend && ~/.virtualenvs/elhawy/bin/python manage.py crea
 ## تحديث الموقع بعد أي تعديل
 ابني الفرونت على جهازك (`bash deploy/build_frontend.sh`) واعمل commit وpush، وبعدين على PythonAnywhere شغّل `bash ~/ElhawyRestaurant/deploy/pythonanywhere_setup.sh`.
 
+السكربت بيشغّل `manage.py fill_english` كمان: بيملا الترجمة الإنجليزي للبيانات التجريبية في الخانات الفاضية بس، ومابيغيّرش أي حاجة اتكتبت من لوحة التحكم.
+
 > ملاحظة: الحساب المجاني على PythonAnywhere بيمنع الاتصال بأغلب المواقع الخارجية، فالدفع بـ Paymob وإشعارات واتساب مش هيشتغلوا عليه.
 
 ## المهام اليومية: نسخة احتياطية + ملخص اليوم (مهم)

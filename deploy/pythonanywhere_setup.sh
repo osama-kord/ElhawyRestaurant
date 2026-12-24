@@ -50,6 +50,7 @@ grep -q '^VAPID_SUBJECT=' "$BACKEND/.env" || echo "VAPID_SUBJECT=https://$DOMAIN
 "$VENV/bin/python" manage.py migrate --noinput
 "$VENV/bin/python" manage.py collectstatic --noinput
 "$VENV/bin/python" manage.py seed_restaurant --if-empty
+"$VENV/bin/python" manage.py fill_english
 
 WSGI_FILE="/var/www/${DOMAIN//./_}_wsgi.py"
 if [ -f "$WSGI_FILE" ]; then

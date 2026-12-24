@@ -117,7 +117,7 @@ class CouponTests(OrderingRulesBase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertEqual(response.data, {
-            "code": "CAP", "description": "ربع الطلب", "kind": "percent", "value": "25.00",
+            "code": "CAP", "description": "ربع الطلب", "description_en": "", "kind": "percent", "value": "25.00",
             "max_discount": "40.00", "min_subtotal": "0.00", "discount": "40.00",
         })
 

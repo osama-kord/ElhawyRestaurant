@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, ChefHat, Clock3, CreditCard, Flame, LoaderCircle, MessageCircle, PackageCheck, Phone, ReceiptText, RotateCcw, Truck, UtensilsCrossed } from 'lucide-react';
+import { AlertCircle, Check, ChefHat, Clock3, CreditCard, Flame, LoaderCircle, MessageCircle, PackageCheck, Phone, ReceiptText, RotateCcw, Truck, UtensilsCrossed } from 'lucide-react';
+import { ArrowEnd } from '../components/DirectionalIcons';
 import { ErrorState } from '../components/ErrorState';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -12,12 +13,13 @@ import { Eyebrow } from '../components/Eyebrow';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { InstallCard } from '../components/InstallCard';
 import { OrderAlerts } from '../components/OrderAlerts';
+import type { TranslationKey } from '../i18n/translations';
 
 export function OrderSuccessPage() {
-  useDocumentMeta('تم استلام طلبك');
   const { orderNumber = '' } = useParams();
   const location = useLocation();
-  const { t, language } = useLanguage();
+  const { t, language, pick } = useLanguage();
+  useDocumentMeta(t('titleOrderSuccess'));
   const { clearCart } = useCart();
   const { data: settings } = useSettings();
   const cleared = useRef(false);
@@ -50,24 +52,24 @@ export function OrderSuccessPage() {
   const dineIn = order.fulfillment_type === 'dine_in';
   const pickupReady = (order.fulfillment_type === 'pickup' || dineIn) && orderStatus === 'preparing' && Boolean(order.kitchen_ready_at);
   const rawStatus = pickupReady ? 'ready' : orderStatus;
-  const statusLabels: Record<string, { ar: string; en: string }> = {
-    pending: { ar: 'تم استلام الطلب', en: 'Order received' }, confirmed: { ar: 'تم تأكيد الطلب', en: 'Confirmed' },
-    preparing: { ar: 'جاري التحضير على النار', en: 'On the grill' },
-    ready: dineIn ? { ar: 'طلبك جاهز وجايلك على الترابيزة 🎉', en: 'Ready, coming to your table' } : order.fulfillment_type === 'pickup' ? { ar: 'طلبك جاهز للاستلام 🎉', en: 'Ready for pickup' } : { ar: 'طلبك جاهز', en: 'Ready' },
-    out_for_delivery: { ar: 'في الطريق إليك', en: 'On the way' },
-    on_the_way: { ar: 'في الطريق إليك', en: 'On the way' },
-    delivered: { ar: 'تم التسليم، بالهناء', en: 'Delivered' },
-    completed: { ar: 'تم التسليم، بالهناء', en: 'Completed' },
-    cancelled: { ar: 'تم إلغاء الطلب', en: 'Cancelled' },
+  const statusKeys: Record<string, TranslationKey> = {
+    pending: 'orderStatusPending', confirmed: 'orderStatusConfirmed',
+    preparing: 'orderStatusPreparing',
+    ready: dineIn ? 'orderStatusReadyTable' : order.fulfillment_type === 'pickup' ? 'orderStatusReadyPickup' : 'orderStatusReady',
+    out_for_delivery: 'orderStatusOnTheWay',
+    on_the_way: 'orderStatusOnTheWay',
+    delivered: 'orderStatusDelivered',
+    completed: 'orderStatusCompleted',
+    cancelled: 'orderStatusCancelled',
   };
-  const status = statusLabels[rawStatus] || { ar: order.status, en: order.status };
+  const statusLabel = statusKeys[rawStatus] ? t(statusKeys[rawStatus]) : order.status;
   const phoneConfigured = isPhoneConfigured(settings.phone);
   const whatsappConfigured = isPhoneConfigured(settings.whatsapp);
   const timeline = [
-    { key: 'pending', icon: ReceiptText, ar: 'استلام الطلب', en: 'Order received' },
-    { key: 'preparing', icon: ChefHat, ar: 'التحضير', en: 'Preparing' },
-    { key: 'on_the_way', icon: order.fulfillment_type === 'delivery' ? Truck : Check, ar: dineIn ? 'جاهز' : order.fulfillment_type === 'pickup' ? 'جاهز للاستلام' : 'التوصيل', en: dineIn ? 'Ready' : order.fulfillment_type === 'pickup' ? 'Ready for pickup' : 'Delivery' },
-    { key: 'completed', icon: PackageCheck, ar: dineIn ? 'على الترابيزة، بالهنا' : order.fulfillment_type === 'pickup' ? 'تم الاستلام' : 'تم التسليم', en: dineIn ? 'Served, enjoy' : order.fulfillment_type === 'pickup' ? 'Picked up' : 'Delivered' },
+    { key: 'pending', icon: ReceiptText, label: t('stepReceived') },
+    { key: 'preparing', icon: ChefHat, label: t('stepPreparing') },
+    { key: 'on_the_way', icon: order.fulfillment_type === 'delivery' ? Truck : Check, label: t(dineIn ? 'stepReady' : order.fulfillment_type === 'pickup' ? 'stepReadyPickup' : 'stepDelivery') },
+    { key: 'completed', icon: PackageCheck, label: t(dineIn ? 'stepServed' : order.fulfillment_type === 'pickup' ? 'stepPickedUp' : 'stepDelivered') },
   ];
   const stepStatuses: Record<string, string[]> = { pending: ['pending', 'confirmed'], preparing: ['preparing'], on_the_way: ['on_the_way'], completed: ['completed'] };
   const locale = language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
@@ -86,12 +88,12 @@ export function OrderSuccessPage() {
     <section className={styles.successSection}><div className={`container ${styles.container}`}>
       <div className={styles.heroCard}>
         <div className={`${styles.checkWrap} ${paymentIssue ? styles.paymentWrap : ''}`}><span />{paymentIssue ? paymentStatus === 'failed' ? <AlertCircle size={46} /> : <Clock3 size={46} /> : <Check size={46} strokeWidth={2.5} />}</div>
-        {paymentIssue ? <Eyebrow ar="الدفع الآمن" en="ELHAWY SECURE PAYMENT" /> : <Eyebrow ar="طلبك اتأكد" en="ELHAWY ORDER CONFIRMED" />}
+        {paymentIssue ? <Eyebrow k="eyebrowElhawySecurePayment" /> : <Eyebrow k="eyebrowElhawyOrderConfirmed" />}
         <h1>{paymentIssue ? paymentStatus === 'failed' ? t('paymentFailedTitle') : t('paymentPendingTitle') : t('orderSuccess')}</h1><p>{paymentIssue ? paymentStatus === 'failed' ? t('paymentFailedText') : t('paymentPendingText') : t('orderSuccessText')}</p>
-        <div className={styles.orderMeta}><div><small>{t('orderNumber')}</small><strong dir="ltr" className={styles.orderCode}>#{displayCode}</strong></div><i /><div><small>{t('status')}</small><strong className={rawStatus === 'cancelled' ? styles.cancelled : ''}>{language === 'ar' ? status.ar : status.en}</strong></div><i /><div><small>{t('total')}</small><strong>{formatPrice(order.total, settings.currency)}</strong></div></div>
-        {dineIn && order.table_label && <div className={styles.eta}><UtensilsCrossed size={18} /><span>{language === 'ar' ? <>الطلب على <b>ترابيزة {order.table_label}</b>{order.branch_name ? ` · ${order.branch_name}` : ''}</> : <>Order for <b>table {order.table_label}</b>{order.branch_name ? ` · ${order.branch_name}` : ''}</>}</span></div>}
-        {etaAt && <div className={styles.eta}><Clock3 size={18} /><span>{dineIn ? (language === 'ar' ? 'هيوصلك على الترابيزة حوالي' : 'At your table around') : order.fulfillment_type === 'pickup' ? (language === 'ar' ? 'هيكون جاهز للاستلام حوالي' : 'Ready for pickup around') : (language === 'ar' ? 'متوقع يوصلك حوالي' : 'Expected at your door around')} <b>{formatClock(etaAt)}</b> <small>({language === 'ar' ? `خلال ~${order.eta_minutes} دقيقة` : `~${order.eta_minutes} min`})</small></span></div>}
-        {query.isError && <div className={styles.trackingWarning}><RotateCcw size={15} />{language === 'ar' ? 'تعذر تحديث الحالة الآن. بنعرض آخر بيانات وصلت.' : 'Status could not be refreshed. Showing the last update.'}<button type="button" onClick={() => query.refetch()}>{t('retry')}</button></div>}
+        <div className={styles.orderMeta}><div><small>{t('orderNumber')}</small><strong dir="ltr" className={styles.orderCode}>#{displayCode}</strong></div><i /><div><small>{t('status')}</small><strong className={rawStatus === 'cancelled' ? styles.cancelled : ''}>{statusLabel}</strong></div><i /><div><small>{t('total')}</small><strong>{formatPrice(order.total, settings.currency)}</strong></div></div>
+        {dineIn && order.table_label && <div className={styles.eta}><UtensilsCrossed size={18} /><span>{t('orderForTable')} <b>{t('tableNumber', { label: order.table_label })}</b>{order.branch_name ? ` · ${pick(order, 'branch_name')}` : ''}</span></div>}
+        {etaAt && <div className={styles.eta}><Clock3 size={18} /><span>{dineIn ? t('orderSuccessAtYourTableAround') : order.fulfillment_type === 'pickup' ? t('orderSuccessReadyForPickupAround') : t('orderSuccessExpectedAtYourDoor')} <b>{formatClock(etaAt)}</b> <small>({t('withinMinutes', { minutes: order.eta_minutes ?? '' })})</small></span></div>}
+        {query.isError && <div className={styles.trackingWarning}><RotateCcw size={15} />{t('orderSuccessStatusCouldNotBe')}<button type="button" onClick={() => query.refetch()}>{t('retry')}</button></div>}
       </div>
 
       <OrderAlerts orderNumber={order.order_number} finished={rawStatus === 'completed' || rawStatus === 'cancelled'} />
@@ -99,14 +101,14 @@ export function OrderSuccessPage() {
       {paymentIssue && <div className={styles.paymentBox}><CreditCard size={25} /><div><strong>{t('paymentStatus')}: {paymentLabel}</strong><p>{paymentStatus === 'failed' ? t('paymentFailedText') : t('paymentPendingText')}</p>{paymentError && <span className={styles.paymentError} role="alert">{paymentError}</span>}<button type="button" className="btn btnPrimary btnSm" onClick={retryPayment} disabled={createPayment.isPending}>{createPayment.isPending ? <><LoaderCircle className={styles.spinner} size={15} />{t('redirectingPayment')}</> : t('retryPayment')}</button></div></div>}
 
       <div className={styles.detailGrid}>
-        <div className={styles.trackingCard}><div className={styles.cardHeading}><div><Eyebrow ar="متابعة مباشرة" en="LIVE ORDER" /><h2>{t('trackOrder')}</h2></div><span className={styles.live}><i />{query.isFetching ? t('loading') : language === 'ar' ? 'مباشر' : 'Live'}</span></div>
-          {rawStatus === 'cancelled' ? <div className={styles.cancelledBox}><Clock3 size={27} /><h3>{language === 'ar' ? 'الطلب ملغي' : 'Order cancelled'}</h3><p>{language === 'ar' ? 'لو محتاج مساعدة، تواصل معنا.' : 'Contact us if you need help.'}</p></div> : <div className={styles.timeline}>{timeline.map(({ key, icon: Icon, ar, en }, index) => <div className={`${styles.timelineStep} ${index <= timelineIndex ? styles.complete : ''} ${index === timelineIndex ? styles.current : ''}`} key={key}><span>{index < timelineIndex ? <Check size={18} /> : <Icon size={19} />}</span><div><strong>{language === 'ar' ? ar : en}</strong><small>{index <= timelineIndex && stepTime(key) ? `${index === timelineIndex ? (language === 'ar' ? 'الآن · ' : 'Now · ') : ''}${stepTime(key)}` : index === timelineIndex ? (language === 'ar' ? 'الخطوة الحالية' : 'Current step') : index < timelineIndex ? (language === 'ar' ? 'تم' : 'Done') : (language === 'ar' ? 'قريبًا' : 'Up next')}</small></div></div>)}</div>}
-          <div className={styles.estimated}><Flame size={19} /><p>{language === 'ar' ? paymentIssue ? 'طلبك محفوظ، والمطبخ هيبدأ التحضير بعد تأكيد الدفع. الصفحة بتتحدّث تلقائيًا.' : 'كل طلب بيتحضّر طازة على الفحم. الصفحة دي بتتحدّث تلقائيًا عشان تقدر تتابع حالة طلبك.' : paymentIssue ? 'Your order is saved. The kitchen starts after payment is confirmed. This page refreshes automatically.' : 'Every order is made fresh on charcoal. This page refreshes automatically so you can follow your order status.'}</p></div>
+        <div className={styles.trackingCard}><div className={styles.cardHeading}><div><Eyebrow k="eyebrowLiveOrder" /><h2>{t('trackOrder')}</h2></div><span className={styles.live}><i />{query.isFetching ? t('loading') :t('orderSuccessLive')}</span></div>
+          {rawStatus === 'cancelled' ? <div className={styles.cancelledBox}><Clock3 size={27} /><h3>{t('orderSuccessOrderCancelled')}</h3><p>{t('orderSuccessContactUsIfYou')}</p></div> : <div className={styles.timeline}>{timeline.map(({ key, icon: Icon, label }, index) => <div className={`${styles.timelineStep} ${index <= timelineIndex ? styles.complete : ''} ${index === timelineIndex ? styles.current : ''}`} key={key}><span>{index < timelineIndex ? <Check size={18} /> : <Icon size={19} />}</span><div><strong>{label}</strong><small>{index <= timelineIndex && stepTime(key) ? `${index === timelineIndex ? t('orderSuccessNow') : ''}${stepTime(key)}` : index === timelineIndex ? t('orderSuccessCurrentStep') : index < timelineIndex ? t('orderSuccessDone') : t('orderSuccessUpNext')}</small></div></div>)}</div>}
+          <div className={styles.estimated}><Flame size={19} /><p>{t(paymentIssue ? 'paymentPendingNote' : 'freshAutoRefreshNote')}</p></div>
         </div>
-        <div className={styles.orderCard}><div className={styles.cardHeading}><div><Eyebrow ar="تفاصيل طلبك" en="YOUR ORDER" /><h2>{t('orderSummary')}</h2></div><ReceiptText size={25} /></div><div className={styles.orderItems}>{order.items?.length ? order.items.map((item, index) => <div key={item.id || `${item.product}-${index}`}><span className={styles.itemQty}>{item.quantity}×</span><div><strong>{item.product_name}</strong><small>{formatPrice(item.line_total, settings.currency)}</small></div></div>) : <p>{language === 'ar' ? 'تفاصيل الأطباق هتظهر مع تحديث حالة الطلب.' : 'Item details will appear with the order update.'}</p>}</div><div className={styles.orderTotal}><span>{t('total')}</span><strong>{formatPrice(order.total, settings.currency)}</strong></div>{Number(order.discount) > 0 && <div className={styles.deliveryLine}><span>{language === 'ar' ? 'خصم' : 'Discount'}{order.coupon_code ? ` (${order.coupon_code})` : ''}</span><span>− {formatPrice(order.discount ?? 0, settings.currency)}</span></div>}{order.fulfillment_type === 'delivery' && order.delivery_fee != null && <div className={styles.deliveryLine}><span>{t('deliveryFee')}</span><span>{formatPrice(order.delivery_fee, settings.currency)}</span></div>}{order.payment_method === 'paymob' && <div className={styles.deliveryLine}><span>{t('paymentStatus')}</span><strong>{paymentLabel}</strong></div>}<div className={styles.orderActions}><Link to="/menu" className="btn btnPrimary"><ArrowLeft size={17} />{t('continueShopping')}</Link><button type="button" className="btn btnOutline" onClick={() => window.print()}><ReceiptText size={16} />{language === 'ar' ? 'طباعة' : 'Print'}</button></div></div>
+        <div className={styles.orderCard}><div className={styles.cardHeading}><div><Eyebrow k="eyebrowYourOrder" /><h2>{t('orderSummary')}</h2></div><ReceiptText size={25} /></div><div className={styles.orderItems}>{order.items?.length ? order.items.map((item, index) => <div key={item.id || `${item.product}-${index}`}><span className={styles.itemQty}>{item.quantity}×</span><div><strong>{pick(item, 'product_name')}</strong><small>{formatPrice(item.line_total, settings.currency)}</small></div></div>) : <p>{t('orderSuccessItemDetailsWillAppear')}</p>}</div><div className={styles.orderTotal}><span>{t('total')}</span><strong>{formatPrice(order.total, settings.currency)}</strong></div>{Number(order.discount) > 0 && <div className={styles.deliveryLine}><span>{t('discount')}{order.coupon_code ? ` (${order.coupon_code})` : ''}</span><span>− {formatPrice(order.discount ?? 0, settings.currency)}</span></div>}{order.fulfillment_type === 'delivery' && order.delivery_fee != null && <div className={styles.deliveryLine}><span>{t('deliveryFee')}</span><span>{formatPrice(order.delivery_fee, settings.currency)}</span></div>}{order.payment_method === 'paymob' && <div className={styles.deliveryLine}><span>{t('paymentStatus')}</span><strong>{paymentLabel}</strong></div>}<div className={styles.orderActions}><Link to="/menu" className="btn btnPrimary"><ArrowEnd size={17} />{t('continueShopping')}</Link><button type="button" className="btn btnOutline" onClick={() => window.print()}><ReceiptText size={16} />{t('orderSuccessPrint')}</button></div></div>
       </div>
-      <div className={styles.help}><div><MessageCircle size={25} /><span><strong>{language === 'ar' ? 'محتاج مساعدة في طلبك؟' : 'Need help with your order?'}</strong><small>{language === 'ar' ? 'احتفظ برقم الطلب وكلّمنا.' : 'Keep your order number and contact us.'}</small></span></div><div>{whatsappConfigured && <a href={whatsappUrl(settings.whatsapp, `السلام عليكم، نفسي أستفسر عن الطلب #${displayCode}`)} target="_blank" rel="noreferrer" className="btn btnPrimary btnSm">{t('whatsapp')}</a>}{phoneConfigured && <a href={`tel:${settings.phone}`} className="btn btnOutline btnSm"><Phone size={15} />{t('callUs')}</a>}</div></div>
-      <Link to="/" className={styles.homeLink}>{t('backHome')}<ArrowLeft size={15} /></Link>
+      <div className={styles.help}><div><MessageCircle size={25} /><span><strong>{t('orderSuccessNeedHelpWithYour')}</strong><small>{t('orderSuccessKeepYourOrderNumber')}</small></span></div><div>{whatsappConfigured && <a href={whatsappUrl(settings.whatsapp, t('orderWhatsappAbout', { code: displayCode }))} target="_blank" rel="noreferrer" className="btn btnPrimary btnSm">{t('whatsapp')}</a>}{phoneConfigured && <a href={`tel:${settings.phone}`} className="btn btnOutline btnSm"><Phone size={15} />{t('callUs')}</a>}</div></div>
+      <Link to="/" className={styles.homeLink}>{t('backHome')}<ArrowEnd size={15} /></Link>
     </div></section>
   );
 }

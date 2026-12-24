@@ -8,10 +8,15 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, RegexValidator
 from django.utils.deconstruct import deconstructible
 
+from .i18n import lt, t
+
 
 ARABIC_NAME = RegexValidator(
     regex=r"^[\u0600-\u06FFA-Za-z0-9][\u0600-\u06FFA-Za-z0-9\s&'’.,()/+:-]{1,119}$",
-    message="يجب أن يتكون الاسم من حروف عربية أو إنجليزية وأرقام ومسافات فقط.",
+    message=lt(
+        "يجب أن يتكون الاسم من حروف عربية أو إنجليزية وأرقام ومسافات فقط.",
+        "Names can only contain Arabic or English letters, numbers and spaces.",
+    ),
 )
 
 _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -28,13 +33,16 @@ def validate_phone(value: str) -> None:
     normalized = normalize_phone(value)
     if not re.fullmatch(r"\+?[0-9]{8,15}", normalized):
         raise ValidationError(
-            "أدخل رقم هاتف صحيحًا من 8 إلى 15 رقمًا، مع رمز الدولة عند الحاجة."
+            t(
+                "أدخل رقم هاتف صحيحًا من 8 إلى 15 رقمًا، مع رمز الدولة عند الحاجة.",
+                "Enter a valid phone number of 8 to 15 digits, with the country code if needed.",
+            )
         )
 
 
 def validate_non_blank(value: str) -> None:
     if not str(value or "").strip():
-        raise ValidationError("هذا الحقل مطلوب ولا يمكن أن يكون مسافات فقط.")
+        raise ValidationError(t("هذا الحقل مطلوب ولا يمكن أن يكون مسافات فقط.", "This field is required and can't be only spaces."))
 
 
 def validate_opening_hours(value) -> None:

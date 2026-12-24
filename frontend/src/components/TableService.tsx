@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { errorMessage, useSettings } from '../hooks/useApi';
 import { formatPrice } from '../lib/utils';
 import type { TableCall, TableCallKind, TableCallPayment, TableCallState } from '../types';
+import { translate } from '../i18n/translations';
 import styles from './TableService.module.css';
 
 const ACTIVE = ['open', 'seen'];
@@ -16,17 +17,18 @@ export const isActiveCall = (call: TableCall) => ACTIVE.includes(call.status);
 
 /** What the customer reads about a call they made. */
 export function callStatusText(call: TableCall, ar = true): string {
+  const language = ar ? 'ar' : 'en';
   const waiter = call.kind === 'waiter';
-  if (call.status === 'open') return ar ? (waiter ? 'بننادي الجرسون…' : 'طلبنا الحساب…') : (waiter ? 'Calling the waiter…' : 'Bill requested…');
-  if (call.status === 'seen') return ar ? (waiter ? 'الجرسون شافك وجايلك 👍' : 'الحساب جايلك 👍') : (waiter ? 'The waiter is on the way' : 'Your bill is on the way');
-  if (call.status === 'done') return ar ? (waiter ? 'تمام، اتلبّى ✓' : 'الحساب اتقفل، نورتنا ✓') : (waiter ? 'Done' : 'Bill settled, thank you');
-  return ar ? 'اتلغى' : 'Cancelled';
+  if (call.status === 'open') return translate(language, waiter ? 'callWaiterOpen' : 'callBillOpen');
+  if (call.status === 'seen') return translate(language, waiter ? 'callWaiterSeen' : 'callBillSeen');
+  if (call.status === 'done') return translate(language, waiter ? 'callWaiterDone' : 'callBillDone');
+  return translate(language, 'tableServiceCancelled');
 }
 
 /** "Call the waiter" and "bring the bill" for a customer sitting at a table. */
 export function TableService() {
   const { table } = useCart();
-  const { language } = useLanguage();
+  const { language, t, pick } = useLanguage();
   const { toast } = useToast();
   const { data: settings } = useSettings();
   const queryClient = useQueryClient();
@@ -69,8 +71,8 @@ export function TableService() {
       queryClient.setQueryData(key, data);
       setChoosingPayment(false);
       toast(kind === 'waiter'
-        ? (ar ? 'وصل للجرسون، ثواني ويكون عندك.' : 'The waiter has been called.')
-        : (ar ? 'وصل للكاشير، الحساب جايلك.' : 'Your bill is on its way.'));
+        ? t('tableServiceTheWaiterHasBeen')
+        : t('tableServiceYourBillIsOn'));
     },
     onError: (error) => toast(errorMessage(error), 'error'),
   });
@@ -98,23 +100,23 @@ export function TableService() {
         type="button"
         className={styles.fab}
         onClick={() => setOpen(true)}
-        aria-label={ar ? `خدمة ترابيزة ${table.label}` : `Table ${table.label} service`}
+        aria-label={t('tableServiceLabel', { label: table.label })}
         aria-haspopup="dialog"
       >
         <BellRing size={24} aria-hidden="true" />
-        <span>{ar ? 'نادي الجرسون' : 'Call waiter'}</span>
+        <span>{t('tableServiceCallWaiter')}</span>
         {active.length > 0 && <i className={styles.dot} aria-hidden="true" />}
       </button>
 
       {open && (
         <div className={styles.overlay} onClick={() => setOpen(false)}>
-          <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={ar ? `خدمة ترابيزة ${table.label}` : `Table ${table.label} service`} onClick={(event) => event.stopPropagation()} dir={ar ? 'rtl' : 'ltr'}>
+          <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={t('tableServiceLabel', { label: table.label })} onClick={(event) => event.stopPropagation()} dir={ar ? 'rtl' : 'ltr'}>
             <header className={styles.head}>
               <div>
-                <h2>{ar ? `ترابيزة ${table.label}` : `Table ${table.label}`}</h2>
-                <p>{table.branch_name}</p>
+                <h2>{t('tableTitle', { label: table.label })}</h2>
+                <p>{pick(table, 'branch_name')}</p>
               </div>
-              <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label={ar ? 'قفل' : 'Close'}><X size={20} /></button>
+              <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label={t('tableServiceClose')}><X size={20} /></button>
             </header>
 
             {calls.length > 0 && (
@@ -125,7 +127,7 @@ export function TableService() {
                     <span>{callStatusText(call, ar)}</span>
                     {call.status === 'open' && (
                       <button type="button" className={styles.undo} onClick={() => cancel.mutate(call.id)} disabled={cancel.isPending}>
-                        {ar ? 'إلغاء' : 'Cancel'}
+                        {t('tableServiceCancel')}
                       </button>
                     )}
                   </li>
@@ -141,8 +143,8 @@ export function TableService() {
                 disabled={busy || Boolean(waiting('waiter'))}
               >
                 <BellRing size={26} aria-hidden="true" />
-                <strong>{ar ? 'نادي الجرسون' : 'Call the waiter'}</strong>
-                <small>{waiting('waiter') ? (ar ? 'اتبعت ✓' : 'Sent ✓') : (ar ? 'مية، شوكة، أو تزوّد على طلبك' : 'Water, cutlery, or anything else')}</small>
+                <strong>{t('tableServiceCallTheWaiter')}</strong>
+                <small>{waiting('waiter') ? t('tableServiceSent') : t('tableServiceWaterCutleryOrAnything')}</small>
               </button>
 
               {!choosingPayment ? (
@@ -153,30 +155,30 @@ export function TableService() {
                   disabled={busy || Boolean(waiting('bill'))}
                 >
                   <ReceiptText size={26} aria-hidden="true" />
-                  <strong>{ar ? 'هات الحساب' : 'Bring the bill'}</strong>
+                  <strong>{t('tableServiceBringTheBill')}</strong>
                   <small>
                     {waiting('bill')
-                      ? (ar ? 'اتبعت ✓' : 'Sent ✓')
+                      ? t('tableServiceSent')
                       : bill && bill.orders > 0
-                        ? (ar ? `حسابك لحد دلوقتي ${formatPrice(billTotal, settings.currency)}` : `So far ${formatPrice(billTotal, settings.currency)}`)
-                        : (ar ? 'هنجيبلك الحساب على الترابيزة' : 'We bring it to your table')}
+                        ? t('billSoFar', { amount: formatPrice(billTotal, settings.currency) })
+                        : t('tableServiceWeBringItTo')}
                   </small>
                 </button>
               ) : (
-                <div className={styles.payment} role="group" aria-label={ar ? 'هتدفع إزاي؟' : 'How will you pay?'}>
+                <div className={styles.payment} role="group" aria-label={t('tableServiceHowWillYouPay')}>
                   <p>
-                    {ar ? 'هتدفع إزاي؟' : 'How will you pay?'}
+                    {t('tableServiceHowWillYouPay')}
                     {bill && bill.orders > 0 && <b> {formatPrice(billTotal, settings.currency)}</b>}
                   </p>
                   <div>
                     <button type="button" onClick={() => press.mutate({ kind: 'bill', payment: 'cash' })} disabled={busy}>
-                      <Banknote size={20} aria-hidden="true" />{ar ? 'كاش' : 'Cash'}
+                      <Banknote size={20} aria-hidden="true" />{t('tableServiceCash')}
                     </button>
                     <button type="button" onClick={() => press.mutate({ kind: 'bill', payment: 'card' })} disabled={busy}>
-                      <CreditCard size={20} aria-hidden="true" />{ar ? 'كارت' : 'Card'}
+                      <CreditCard size={20} aria-hidden="true" />{t('tableServiceCard')}
                     </button>
                   </div>
-                  <button type="button" className={styles.back} onClick={() => setChoosingPayment(false)}>{ar ? 'رجوع' : 'Back'}</button>
+                  <button type="button" className={styles.back} onClick={() => setChoosingPayment(false)}>{t('tableServiceBack')}</button>
                 </div>
               )}
             </div>

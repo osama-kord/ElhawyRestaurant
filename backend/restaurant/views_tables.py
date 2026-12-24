@@ -20,6 +20,7 @@ from .services import table_calls
 from .services.activity import actor_label, record
 from .views import PublicReadThrottle
 from .views_manage import ManageAuthMixin, ManagerAuthMixin
+from .i18n import lt, t
 
 MAX_BULK = 100
 
@@ -39,12 +40,13 @@ class TableLookupView(APIView):
         )
         if table is None:
             return Response(
-                {"detail": "الكود ده مش شغال. اسأل الجرسون عن كود الترابيزة."},
+                {"detail": t("الكود ده مش شغال. اسأل الجرسون عن كود الترابيزة.", "This code isn't working. Ask the waiter for your table code.")},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response({
             "token": table.token, "label": table.label,
             "branch": table.branch_id, "branch_name": table.branch.name,
+            "branch_name_en": table.branch.name_en,
         })
 
 class ManageTableSerializer(serializers.ModelSerializer):
@@ -171,7 +173,7 @@ def _active_table(token: str):
     )
 
 
-DEAD_CODE = {"detail": "الكود ده مش شغال. اسأل الجرسون عن كود الترابيزة."}
+DEAD_CODE = {"detail": lt("الكود ده مش شغال. اسأل الجرسون عن كود الترابيزة.", "This code isn't working. Ask the waiter for your table code.")}
 RECENT_DONE = timedelta(minutes=3)
 
 
@@ -200,10 +202,10 @@ class TableCallsView(APIView):
             return Response(DEAD_CODE, status=status.HTTP_404_NOT_FOUND)
         kind = request.data.get("kind")
         if kind not in dict(TableCall.KIND_CHOICES):
-            return Response({"kind": ["اختار: الجرسون ولا الحساب."]}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"kind": [t("اختار: الجرسون ولا الحساب.", "Choose: the waiter or the bill.")]}, status=status.HTTP_400_BAD_REQUEST)
         payment = request.data.get("payment") or ""
         if payment not in ("", "cash", "card"):
-            return Response({"payment": ["طريقة الدفع: كاش أو كارت."]}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"payment": [t("طريقة الدفع: كاش أو كارت.", "Payment: cash or card.")]}, status=status.HTTP_400_BAD_REQUEST)
         _, created = table_calls.create_call(table, kind, payment)
         return Response(self._state(table), status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 

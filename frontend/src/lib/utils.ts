@@ -1,3 +1,5 @@
+import { translate } from '../i18n/translations';
+import { localized } from './localize';
 import type { AppliedCoupon, CartItem, DeliveryZone, FulfillmentType, OpeningHours, Product, ProductOptionGroup, Settings, StoreStatus } from '../types';
 
 const CURRENCY_LABELS: Record<string, { ar: string; en: string }> = {
@@ -38,8 +40,8 @@ export const optionSelectionErrors = (groups: ProductOptionGroup[] = [], selecte
   const errors: Record<number, string> = {};
   for (const group of groups) {
     const count = group.options.filter((option) => selectedIds.includes(option.id)).length;
-    if (count < group.min_select) errors[group.id] = language === 'ar' ? `اختر ${group.name}` : `Choose ${group.name}`;
-    else if (count > group.max_select) errors[group.id] = language === 'ar' ? `اختر ${group.max_select} بحد أقصى` : `Pick up to ${group.max_select}`;
+    if (count < group.min_select) errors[group.id] = translate(language, 'chooseGroup', { group: localized(group, 'name', language) });
+    else if (count > group.max_select) errors[group.id] = translate(language, 'pickUpToCount', { count: group.max_select });
   }
   return errors;
 };
@@ -105,11 +107,33 @@ export const handleImageError = (event: React.SyntheticEvent<HTMLImageElement>) 
   }
 };
 
-export const formatOpeningHours = (hours?: OpeningHours) => {
+const EASTERN_DIGITS = /[٠-٩]/g;
+const HOURS_WORDS_EN: Array<[RegExp, string]> = [
+  [/يوميًا|يوميا|كل يوم/g, 'Daily'],
+  [/الجمعة/g, 'Friday'], [/السبت/g, 'Saturday'], [/الأحد/g, 'Sunday'], [/الاثنين/g, 'Monday'],
+  [/الثلاثاء/g, 'Tuesday'], [/الأربعاء/g, 'Wednesday'], [/الخميس/g, 'Thursday'],
+  [/\s*(?:إلى|لـ|لحد)\s*/g, ' – '],
+];
+
+/**
+ * Opening hours as the restaurant typed them ("12:00 م – 2:00 ص"). In English the Arabic
+ * م/ص become PM/AM, e.g. "12:00 PM – 2:00 AM".
+ */
+const hoursToEnglish = (text: string) => {
+  let result = text.replace(EASTERN_DIGITS, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  result = result
+    .replace(/(\d{1,2}(?::\d{2})?)\s*(?:م|مساءً|مساء|ظهرًا|ظهرا)(?![\u0600-\u06FF])/g, '$1 PM')
+    .replace(/(\d{1,2}(?::\d{2})?)\s*(?:ص|صباحًا|صباحا)(?![\u0600-\u06FF])/g, '$1 AM');
+  for (const [pattern, english] of HOURS_WORDS_EN) result = result.replace(pattern, english);
+  return result;
+};
+
+export const formatOpeningHours = (hours?: OpeningHours, language: 'ar' | 'en' = 'ar') => {
   if (!hours) return '';
-  return typeof hours === 'string'
+  const text = typeof hours === 'string'
     ? hours
     : Object.values(hours).filter(Boolean).join(' • ');
+  return language === 'en' ? hoursToEnglish(text) : text;
 };
 
 export const normalizePhone = (phone: string) => phone.replace(/[^\d]/g, '').replace(/^00/, '');
@@ -127,7 +151,7 @@ export const whatsappUrl = (phone: string, message: string) => {
 
 export const cx = (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' ');
 
-export const sortProducts = <T extends { order: number; price: number | string; name: string }>(products: T[], sort: string) => {
+export const sortProducts = <T extends { order: number; price: number | string; name: string; name_en?: string }>(products: T[], sort: string, language: 'ar' | 'en' = 'ar') => {
   const copy = [...products];
   switch (sort) {
     case 'price-asc':
@@ -135,7 +159,7 @@ export const sortProducts = <T extends { order: number; price: number | string; 
     case 'price-desc':
       return copy.sort((a, b) => Number(b.price) - Number(a.price));
     case 'name':
-      return copy.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+      return copy.sort((a, b) => localized(a, 'name', language).localeCompare(localized(b, 'name', language), language));
     default:
       return copy.sort((a, b) => a.order - b.order);
   }
@@ -148,19 +172,20 @@ export const formatClock = (value: string, language: 'ar' | 'en' = 'ar') => {
   const match = /(\d{2}):(\d{2})/.exec(value.includes('T') ? value.split('T')[1] : value);
   if (!match) return value;
   const hours = Number(match[1]);
-  const suffix = language === 'ar' ? (hours < 12 ? 'ص' : 'م') : (hours < 12 ? 'AM' : 'PM');
+  const suffix = translate(language, hours < 12 ? 'clockAm' : 'clockPm');
   return `${hours % 12 || 12}:${match[2]} ${suffix}`;
 };
 
 /** One short line for the open/closed badge, e.g. "مفتوح دلوقتي · بيقفل 2:00 ص". */
 export const describeStoreStatus = (status: StoreStatus, language: 'ar' | 'en' = 'ar', now: Date = new Date()) => {
   const ar = language === 'ar';
+  const text = (key: Parameters<typeof translate>[1]) => translate(language, key);
   if (status.accepting_orders) {
-    const head = ar ? 'مفتوح دلوقتي' : 'Open now';
-    return status.closes_at ? `${head} · ${ar ? 'بيقفل' : 'closes'} ${formatClock(status.closes_at, language)}` : head;
+    const head = text('statusOpenNow');
+    return status.closes_at ? `${head} · ${text('statusCloses')} ${formatClock(status.closes_at, language)}` : head;
   }
-  if (status.is_open) return ar ? 'الطلبات متوقفة مؤقتًا' : 'Orders paused';
-  const head = ar ? 'مقفول دلوقتي' : 'Closed now';
+  if (status.is_open) return text('statusPaused');
+  const head = text('statusClosedNow');
   if (!status.next_open_at) return head;
   // Compare calendar days in the restaurant's offset, not the browser's.
   const offset = /([+-]\d{2}):?(\d{2})$/.exec(status.next_open_at);
@@ -168,8 +193,8 @@ export const describeStoreStatus = (status: StoreStatus, language: 'ar' | 'en' =
   const localToday = new Date(now.getTime() + offsetMinutes * 60_000).toISOString().slice(0, 10);
   const openDay = status.next_open_at.slice(0, 10);
   const tomorrow = new Date(Date.parse(`${localToday}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const day = openDay === localToday ? '' : openDay === tomorrow ? (ar ? ' بكرة' : ' tomorrow') : ` ${new Date(`${openDay}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
-  return `${head} · ${ar ? 'بيفتح' : 'opens'}${day} ${formatClock(status.next_open_at, language)}`;
+  const day = openDay === localToday ? '' : openDay === tomorrow ? ` ${text('statusTomorrow')}` : ` ${new Date(`${openDay}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
+  return `${head} · ${text('statusOpens')}${day} ${formatClock(status.next_open_at, language)}`;
 };
 
 /** Categories that complete a meal; suggested in the cart when missing from it. */

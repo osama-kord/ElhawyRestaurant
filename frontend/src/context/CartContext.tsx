@@ -90,7 +90,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!current) return item;
       const options = item.options.map((selected) => {
         const fresh = current.option_groups?.flatMap((group) => group.options).find((option) => option.id === selected.id);
-        return fresh ? { ...selected, name: fresh.name, price_delta: fresh.price_delta } : selected;
+        return fresh ? { ...selected, name: fresh.name, name_en: fresh.name_en, price_delta: fresh.price_delta } : selected;
       });
       return { ...item, product: current, options };
     }),
